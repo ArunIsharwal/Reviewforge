@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ReviewForge Enterprise Experience Report & Roadmap</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 14mm 12mm 14mm 12mm;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #17251F;
+      background: #FFFFFF;
+      line-height: 1.5;
+      font-size: 11pt;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .header-banner {
+      background: #17251F;
+      color: #FFFFFF;
+      padding: 24px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    .header-banner h1 {
+      font-size: 20pt;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-banner .tagline {
+      font-size: 11pt;
+      color: #C8ED78;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 9pt;
+    }
+    .meta-item strong {
+      color: #C8ED78;
+    }
+    .meta-item a {
+      color: #FFFFFF;
+      text-decoration: none;
+    }
+    h2 {
+      font-size: 14pt;
+      font-weight: 700;
+      color: #17251F;
+      margin-top: 22px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #E6E8E1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h3 {
+      font-size: 11.5pt;
+      font-weight: 700;
+      color: #17251F;
+      margin-top: 12px;
+      margin-bottom: 6px;
+    }
+    p, li {
+      font-size: 10pt;
+      color: #374151;
+      margin-bottom: 8px;
+    }
+    ul, ol {
+      padding-left: 20px;
+      margin-bottom: 12px;
+    }
+    li {
+      margin-bottom: 4px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 8.5pt;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge-forest { background: #17251F; color: #C8ED78; }
+    .badge-lime { background: #EEF9D1; color: #2C5E1A; }
+    .badge-amber { background: #FEF3C7; color: #92400E; }
+    .badge-blue { background: #E0E7FF; color: #3730A3; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 16px 0;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border: 1px solid #E5E7EB;
+    }
+    th {
+      background: #F9FAFB;
+      font-weight: 700;
+      color: #111827;
+      font-size: 9pt;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    tr:nth-child(even) td {
+      background: #FDFDFD;
+    }
+    code {
+      background: #F3F4F6;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 9pt;
+      color: #1F2937;
+    }
+    .step-card {
+      background: #FAFAFA;
+      border: 1px solid #E5E7EB;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #E5E7EB;
+    }
+    .step-title {
+      font-size: 11pt;
+      font-weight: 700;
+      color: #17251F;
+    }
+    .step-credentials {
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 8.5pt;
+      margin-bottom: 10px;
+      display: flex;
+      gap: 16px;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 12px 0;
+      page-break-inside: avoid;
+    }
+    .card {
+      background: #F9FAFB;
+      border: 1px solid #E5E7EB;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .card h4 {
+      font-size: 10pt;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 4px;
+    }
+    .page-break {
+      page-break-before: always;
+      break-before: page;
+    }
+    .footer {
+      margin-top: 24px;
+      padding-top: 12px;
+      border-top: 1px solid #E5E7EB;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8pt;
+      color: #9CA3AF;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header Banner -->
+  <div class="header-banner">
+    <h1>ReviewForge</h1>
+    <div class="tagline">Enterprise AI Performance Intelligence & Review Orchestration</div>
+    <div class="meta-grid">
+      <div class="meta-item"><strong>Live URL:</strong> <a href="https://reviewforge-five.vercel.app">https://reviewforge-five.vercel.app</a></div>
+      <div class="meta-item"><strong>Backend API:</strong> <code>https://reviewforge-tql1.onrender.com/api/v1</code></div>
+      <div class="meta-item"><strong>Database:</strong> MongoDB Atlas Multi-Tenant Cluster</div>
+      <div class="meta-item"><strong>AI Synthesis:</strong> Google Gemini LLM with Multi-Source Evidence Grounding</div>
+    </div>
+  </div>
+
+  <!-- 1. Executive Summary -->
+  <h2>1. Executive Summary & Core Evidence Streams</h2>
+  <p>
+    <strong>ReviewForge</strong> eliminates subjective, ungrounded annual appraisals by synthesizing objective evaluations directly from four operational data streams:
+  </p>
+  <div class="card-grid">
+    <div class="card">
+      <h4>1. Quantitative OKRs</h4>
+      <p style="font-size: 9pt; margin: 0;">Quarterly objectives and key metric completion percentages tracked empirically.</p>
+    </div>
+    <div class="card">
+      <h4>2. 360° Peer Feedback</h4>
+      <p style="font-size: 9pt; margin: 0;">Multi-rater quantitative scoring across 4 competencies plus qualitative feedback.</p>
+    </div>
+    <div class="card">
+      <h4>3. Employee Self-Reflection</h4>
+      <p style="font-size: 9pt; margin: 0;">Self-reported accomplishments, roadblocks overcome, and future growth objectives.</p>
+    </div>
+    <div class="card">
+      <h4>4. Continuous Manager Notes</h4>
+      <p style="font-size: 9pt; margin: 0;">Confidential coaching notes and milestone logs recorded throughout the year.</p>
+    </div>
+  </div>
+
+  <!-- 2. Test Accounts -->
+  <h2>2. Seeded Test Accounts & Credentials</h2>
+  <p>Test accounts configured for immediate sign-in at <code>https://reviewforge-five.vercel.app/login</code>:</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Role</th>
+        <th>User Name</th>
+        <th>Corporate Email</th>
+        <th>Password</th>
+        <th>Scope</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="badge badge-blue">Employee</span></td>
+        <td><strong>Rahul Deshmukh</strong></td>
+        <td><code>rahul.deshmukh@reviewforge.io</code></td>
+        <td><code>ReviewForgeDemo123!</code></td>
+        <td>Staff Backend Architect (Engineering)</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-amber">Peer Reviewer</span></td>
+        <td><strong>Marcus Vance</strong></td>
+        <td><code>marcus.vance@reviewforge.io</code></td>
+        <td><code>ReviewForgeDemo123!</code></td>
+        <td>Senior Quality Architect</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-lime">Manager</span></td>
+        <td><strong>Elena Rostova</strong></td>
+        <td><code>elena.rostova@reviewforge.io</code></td>
+        <td><code>ReviewForgeDemo123!</code></td>
+        <td>Senior Frontend & Engineering Lead</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-forest">HR Admin</span></td>
+        <td><strong>System Administrator</strong></td>
+        <td><code>admin@gmail.com</code></td>
+        <td><code>Admin@123</code></td>
+        <td>Organization People Operations & Governance</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Page Break for Walkthrough -->
+  <div class="page-break"></div>
+
+  <!-- 3. Chronological Walkthrough -->
+  <h2>3. Complete Chronological Walkthrough (Step-by-Step)</h2>
+  <p>Follow this exact chronological workflow to experience how an appraisal is created, reviewed, approved, and delivered:</p>
+
+  <!-- Step 1 -->
+  <div class="step-card">
+    <div class="step-header">
+      <div class="step-title">Step 1: Employee Journey (Goals & Self-Reflection)</div>
+      <span class="badge badge-blue">Employee</span>
+    </div>
+    <div class="step-credentials">
+      <span><strong>Email:</strong> <code>rahul.deshmukh@reviewforge.io</code></span>
+      <span><strong>Password:</strong> <code>ReviewForgeDemo123!</code></span>
+    </div>
+    <ol>
+      <li><strong>Manage OKRs (<code>/okrs</code>):</strong> Inspect personal goals (e.g., <em>Autonomous Stratospheric Drone Fleet Avionics</em>). Click <strong>"Update Progress"</strong> to update key results, or click <strong>"+ Add Objective"</strong>. Notice employee data scoping: you only see your own OKRs.</li>
+      <li><strong>Submit Self-Reflection (<code>/self-reflections</code>):</strong> Click <strong>"+ New Reflection"</strong>, enter key deliverables, challenges overcome, and next quarter goals, then click <strong>"Save Self-Reflection"</strong>.</li>
+      <li><strong>Sign Out:</strong> Click <strong>"Sign Out"</strong> at the bottom of the sidebar.</li>
+    </ol>
+  </div>
+
+  <!-- Step 2 -->
+  <div class="step-card">
+    <div class="step-header">
+      <div class="step-title">Step 2: Peer Reviewer Journey (360° Feedback)</div>
+      <span class="badge badge-amber">Peer Reviewer</span>
+    </div>
+    <div class="step-credentials">
+      <span><strong>Email:</strong> <code>marcus.vance@reviewforge.io</code></span>
+      <span><strong>Password:</strong> <code>ReviewForgeDemo123!</code></span>
+    </div>
+    <ol>
+      <li><strong>Open Feedback Requests (<code>/feedback</code>):</strong> Locate the pending review request for <strong>Rahul Deshmukh</strong>.</li>
+      <li><strong>Submit 360° Evaluation:</strong> Click <strong>"Provide Feedback"</strong>. Score core competencies (Architecture, Collaboration, Leadership, Problem Solving) on a 1–5 scale, write qualitative constructive feedback, and click <strong>"Submit Feedback"</strong>.</li>
+      <li><strong>Sign Out:</strong> Click <strong>"Sign Out"</strong>.</li>
+    </ol>
+  </div>
+
+  <!-- Step 3 -->
+  <div class="step-card">
+    <div class="step-header">
+      <div class="step-title">Step 3: Manager Journey (Notes, AI Studio & Submission)</div>
+      <span class="badge badge-lime">Manager</span>
+    </div>
+    <div class="step-credentials">
+      <span><strong>Email:</strong> <code>elena.rostova@reviewforge.io</code></span>
+      <span><strong>Password:</strong> <code>ReviewForgeDemo123!</code></span>
+    </div>
+    <ol>
+      <li><strong>Add Manager Note (<code>/manager-notes</code>):</strong> Click <strong>"+ New Note"</strong>, select Rahul Deshmukh, record confidential coaching feedback, and save. (Manager notes are strictly private to leadership).</li>
+      <li><strong>Synthesize Review in AI Review Studio (<code>/ai-review-studio</code>):</strong> Select Rahul Deshmukh. Verify all 4 evidence blocks are green/ready (OKRs, Peer Feedback, Self Reflection, Manager Notes). Click <strong>"Synthesize Review with AI"</strong>. Google Gemini automatically synthesizes the comprehensive evaluation with evidence citations.</li>
+      <li><strong>Submit for Approval:</strong> Review or edit the drafted sections, then click <strong>"Submit for Approval"</strong> to send it to the executive calibration queue.</li>
+      <li><strong>Sign Out:</strong> Click <strong>"Sign Out"</strong>.</li>
+    </ol>
+  </div>
+
+  <!-- Page Break -->
+  <div class="page-break"></div>
+
+  <!-- Step 4 -->
+  <div class="step-card">
+    <div class="step-header">
+      <div class="step-title">Step 4: HR Administrator Journey (Approval, Release & Onboarding)</div>
+      <span class="badge badge-forest">HR Admin</span>
+    </div>
+    <div class="step-credentials">
+      <span><strong>Email:</strong> <code>admin@gmail.com</code></span>
+      <span><strong>Password:</strong> <code>Admin@123</code></span>
+    </div>
+    <ol>
+      <li><strong>Review Approvals (<code>/approvals</code>):</strong> View Rahul Deshmukh's review in the queue and click <strong>"Approve Review"</strong>.</li>
+      <li><strong>Release to Employee:</strong> Under Approved & Calibrated Reviews, click <strong>"Release to Employee"</strong>. The review is formally published to the employee's portal.</li>
+      <li><strong>Add Employees & Assign Managers (<code>/employees</code>):</strong> Click <strong>"+ Add Employee"</strong>. Fill in employee details, select their reporting manager (e.g., Dr. Aris Thorne or Elena Rostova), and assign department. The system auto-generates a unique employee ID.</li>
+      <li><strong>Department & Cycle Governance:</strong> Manage business units at <code>/departments</code> and configure review cycle timelines at <code>/review-cycles</code>.</li>
+      <li><strong>Sign Out:</strong> Click <strong>"Sign Out"</strong>.</li>
+    </ol>
+  </div>
+
+  <!-- Step 5 -->
+  <div class="step-card">
+    <div class="step-header">
+      <div class="step-title">Step 5: Employee Verification (Viewing Released Review)</div>
+      <span class="badge badge-blue">Employee</span>
+    </div>
+    <div class="step-credentials">
+      <span><strong>Email:</strong> <code>rahul.deshmukh@reviewforge.io</code></span>
+      <span><strong>Password:</strong> <code>ReviewForgeDemo123!</code></span>
+    </div>
+    <ol>
+      <li><strong>Open Performance Reviews (<code>/reviews</code>):</strong> Rahul now sees his approved and released performance review with overall rating (<code>4.8 / 5.0</code>) and <strong>94% Evidence Coverage</strong>.</li>
+      <li><strong>View & Print Evaluation (<code>/reviews/[id]</code>):</strong> Click <strong>"View / Print"</strong> to inspect the executive evaluation, OKR metrics, peer citations, and manager recommendations. Click <strong>"Export / Print PDF"</strong> for official record keeping.</li>
+    </ol>
+  </div>
+
+  <!-- 4. Security Matrix -->
+  <h2>4. Role-Based Access Control (RBAC) Matrix</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Platform Capability</th>
+        <th>Employee</th>
+        <th>Peer Reviewer</th>
+        <th>Manager</th>
+        <th>HR Admin</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Track Personal OKRs</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>View Other Employees' OKRs</td>
+        <td>No</td>
+        <td>No</td>
+        <td>Direct Reports</td>
+        <td>All</td>
+      </tr>
+      <tr>
+        <td>Submit Self-Reflection</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Submit 360° Peer Feedback</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Write Private Manager Notes</td>
+        <td>No</td>
+        <td>No</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Generate AI Synthesis (Studio)</td>
+        <td>No</td>
+        <td>No</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Approve & Calibrate Reviews</td>
+        <td>No</td>
+        <td>No</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Release Review to Employee</td>
+        <td>No</td>
+        <td>No</td>
+        <td>Yes</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Add Employees & Assign Managers</td>
+        <td>No</td>
+        <td>No</td>
+        <td>No</td>
+        <td>Yes</td>
+      </tr>
+      <tr>
+        <td>Configure Review Cycles</td>
+        <td>No</td>
+        <td>No</td>
+        <td>No</td>
+        <td>Yes</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 5. Safeguards -->
+  <h2>5. Architectural Safeguards</h2>
+  <ul>
+    <li><strong>Mandatory Human-in-the-Loop Governance:</strong> AI drafts are never published automatically. Reviews require human manager calibration, executive sign-off, and explicit release.</li>
+    <li><strong>Empirical Evidence Grounding:</strong> The Google Gemini engine is strictly constrained to empirical citations from OKRs, peer submissions, self-reflections, and manager notes.</li>
+    <li><strong>Strict Data Isolation:</strong> Role-based access gates prevent drafts, peer comments, or executive calibration scores from leaking before authorization.</li>
+  </ul>
+
+  <div class="footer">
+    <span>ReviewForge Enterprise Performance Intelligence</span>
+    <span>Generated November 2026</span>
+    <span>Confidential & Proprietary</span>
+  </div>
+
+</body>
+</html>
