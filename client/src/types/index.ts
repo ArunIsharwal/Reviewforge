@@ -324,3 +324,157 @@ export interface OrganizationSettings {
   };
 }
 
+export type PaymentStatus =
+  | 'Pending'
+  | 'Processing'
+  | 'Successful'
+  | 'Failed'
+  | 'Cancelled'
+  | 'Refunded';
+
+export type PaymentMethodType =
+  | 'upi'
+  | 'card'
+  | 'netbanking'
+  | 'wallet'
+  | 'emi'
+  | 'other'
+  | null;
+
+export interface BillingPlan {
+  id: 'starter_cycle' | 'growth_annual' | 'enterprise_annual' | 'seat_pack_10';
+  name: string;
+  tagline: string;
+  category: 'subscription' | 'addon';
+  billingCycle: 'annual' | 'one_time';
+  unitPricePaise: number;
+  unitPriceInr: number;
+  taxRatePercent: number;
+  currency: 'INR';
+  seatsPerUnit: number;
+  minQuantity: number;
+  maxQuantity: number;
+  durationDays: number;
+  recommended?: boolean;
+  badge?: string;
+  features: string[];
+  sampleTaxPaise?: number;
+  sampleTotalPaise?: number;
+  sampleTaxInr?: number;
+  sampleTotalInr?: number;
+}
+
+export interface OrganizationSubscription {
+  planId: string;
+  planName: string;
+  status: 'trial' | 'active' | 'past_due' | 'cancelled';
+  seatLimit: number;
+  currentPeriodStart?: string | null;
+  currentPeriodEnd?: string | null;
+  lastPaymentOrderId?: string | null;
+  lastPaidAt?: string | null;
+}
+
+export interface PaymentGatewayStatus {
+  provider: 'razorpay';
+  configured: boolean;
+  webhookConfigured: boolean;
+  mode: 'test' | 'live' | 'unconfigured';
+  currency: string;
+  supportedMethods: string[];
+  message: string;
+}
+
+export interface PaymentStatusHistoryEntry {
+  status: PaymentStatus;
+  source: 'client_checkout' | 'server_verify' | 'webhook' | 'admin_refund' | 'gateway_sync';
+  actorId?: string;
+  reason?: string;
+  timestamp: string;
+}
+
+export interface PaymentOrder {
+  id: string;
+  organizationId: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  planId: string;
+  planName: string;
+  planCategory: 'subscription' | 'addon';
+  quantity: number;
+  amountPaise: number;
+  amount: number;
+  subtotalPaise: number;
+  taxPaise: number;
+  taxRatePercent: number;
+  currency: string;
+  receipt: string;
+  gateway: 'razorpay';
+  razorpayOrderId: string;
+  razorpayPaymentId?: string | null;
+  gatewayTransactionId?: string | null;
+  paymentMethod: PaymentMethodType;
+  paymentMethodDetails?: {
+    bank?: string | null;
+    wallet?: string | null;
+    vpaMasked?: string | null;
+    cardNetwork?: string | null;
+    cardLast4?: string | null;
+    cardType?: string | null;
+  };
+  status: PaymentStatus;
+  signatureVerified: boolean;
+  gatewayVerified: boolean;
+  subscriptionApplied: boolean;
+  verifiedAt?: string | null;
+  paidAt?: string | null;
+  failedAt?: string | null;
+  cancelledAt?: string | null;
+  refundedAt?: string | null;
+  refundId?: string | null;
+  refundAmountPaise?: number | null;
+  refundReason?: string | null;
+  failureCode?: string | null;
+  failureDescription?: string | null;
+  cancellationReason?: string | null;
+  transactionTimestamp: string;
+  orderDetails: {
+    planName: string;
+    planCategory: 'subscription' | 'addon';
+    billingCycle: 'annual' | 'one_time';
+    quantity: number;
+    unitPricePaise: number;
+    subtotalPaise: number;
+    taxRatePercent: number;
+    taxPaise: number;
+    seatsGranted: number;
+    durationDays: number;
+    features: string[];
+    companyName?: string;
+    billingEmail?: string;
+    gstin?: string;
+    billingAddress?: string;
+  };
+  statusHistory: PaymentStatusHistoryEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CheckoutInitPayload {
+  order: PaymentOrder;
+  checkout: {
+    keyId: string;
+    razorpayOrderId: string;
+    amount: number;
+    currency: string;
+    name: string;
+    description: string;
+    prefill: {
+      name: string;
+      email: string;
+    };
+    notes?: Record<string, string>;
+  };
+}
+

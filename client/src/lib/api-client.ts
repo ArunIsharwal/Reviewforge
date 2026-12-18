@@ -788,6 +788,93 @@ class ApiClient {
   }): Promise<ApiResponse<T>> {
     return this.post<T>('/audit-logs', data);
   }
+
+  // Payments & Billing Endpoints (Razorpay)
+  public async getBillingPlans<T = any>(): Promise<ApiResponse<T>> {
+    return this.get<T>('/payments/plans');
+  }
+
+  public async getPaymentStatus<T = any>(): Promise<ApiResponse<T>> {
+    return this.get<T>('/payments/status');
+  }
+
+  public async getPaymentOrders<T = any>(params?: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<ApiResponse<T>> {
+    const query = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, val]) => {
+        if (val !== undefined && val !== null && val !== '') {
+          query.append(key, String(val));
+        }
+      });
+    }
+    const queryString = query.toString();
+    const endpoint = queryString ? `/payments/orders?${queryString}` : '/payments/orders';
+    return this.get<T>(endpoint);
+  }
+
+  public async getPaymentOrderById<T = any>(id: string): Promise<ApiResponse<T>> {
+    return this.get<T>(`/payments/orders/${encodeURIComponent(id)}`);
+  }
+
+  public async createPaymentOrder<T = any>(
+    data: {
+      planId: string;
+      quantity?: number;
+      idempotencyKey?: string;
+      billingDetails?: {
+        companyName?: string;
+        billingEmail?: string;
+        gstin?: string;
+        billingAddress?: string;
+      };
+    },
+    idempotencyKey?: string
+  ): Promise<ApiResponse<T>> {
+    return this.post<T>('/payments/orders', data, {
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    });
+  }
+
+  public async verifyPayment<T = any>(data: {
+    orderId: string;
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }): Promise<ApiResponse<T>> {
+    return this.post<T>('/payments/verify', data);
+  }
+
+  public async cancelPaymentOrder<T = any>(id: string, reason?: string): Promise<ApiResponse<T>> {
+    return this.post<T>(`/payments/orders/${encodeURIComponent(id)}/cancel`, {
+      ...(reason ? { reason } : {}),
+    });
+  }
+
+  public async recordPaymentFailure<T = any>(
+    id: string,
+    data: {
+      razorpayPaymentId?: string;
+      errorCode?: string;
+      errorDescription?: string;
+    }
+  ): Promise<ApiResponse<T>> {
+    return this.post<T>(`/payments/orders/${encodeURIComponent(id)}/failure`, data);
+  }
+
+  public async syncPaymentOrder<T = any>(id: string): Promise<ApiResponse<T>> {
+    return this.post<T>(`/payments/orders/${encodeURIComponent(id)}/sync`, {});
+  }
+
+  public async refundPaymentOrder<T = any>(
+    id: string,
+    data: { reason: string; amountPaise?: number }
+  ): Promise<ApiResponse<T>> {
+    return this.post<T>(`/payments/orders/${encodeURIComponent(id)}/refund`, data);
+  }
 }
 
 export const apiClient = new ApiClient(BASE_URL);

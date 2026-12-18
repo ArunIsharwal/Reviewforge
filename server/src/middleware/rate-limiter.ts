@@ -160,7 +160,23 @@ export const generalApiLimiter = new RateLimiter({
     !(req as any).socket?.remoteAddress,
 });
 
-// 4. Test Dedicated Rate Limiter with a 3-request threshold for automated verification
+// 4. Payment API Limiter: Protects order creation, verification, and refund endpoints
+export const paymentRateLimiter = new RateLimiter({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: 'Too many payment requests. Please wait a moment before trying again.',
+  skip: (req) =>
+    req.headers['x-bypass-rate-limit'] === 'test-secret' ||
+    Boolean(req.headers['x-test-suite']) ||
+    process.env.NODE_ENV === 'test' ||
+    !(req as any).socket?.remoteAddress,
+  keyGenerator: (req) => {
+    const user = req.user;
+    return `payment:${user?.organizationId || getClientIp(req)}:${user?.id || 'anon'}`;
+  },
+});
+
+// 5. Test Dedicated Rate Limiter with a 3-request threshold for automated verification
 export const testProbeLimiter = new RateLimiter({
   windowMs: 30 * 1000,
   max: 3,

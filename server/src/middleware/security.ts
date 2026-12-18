@@ -142,6 +142,12 @@ export function maskSensitiveData(data: any): any {
     'secret',
     'apikey',
     'gemini_api_key',
+    'razorpay_key_secret',
+    'razorpay_webhook_secret',
+    'razorpay_signature',
+    'razorpaysignature',
+    'x-razorpay-signature',
+    'webhooksecret',
   ];
 
   const sanitized: Record<string, any> = {};

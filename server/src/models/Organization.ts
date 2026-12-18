@@ -14,12 +14,25 @@ export interface IOrganizationSettings {
   };
 }
 
+export interface IOrganizationSubscription {
+  planId: string;
+  planName: string;
+  status: 'trial' | 'active' | 'past_due' | 'cancelled';
+  seatLimit: number;
+  currentPeriodStart?: Date | null;
+  currentPeriodEnd?: Date | null;
+  lastPaymentOrderId?: string | null;
+  lastPaidAt?: Date | null;
+  appliedOrderIds?: string[];
+}
+
 export interface IOrganization extends Document {
   id: string;
   name: string;
   slug: string;
   industry: string;
   settings: IOrganizationSettings;
+  subscription?: IOrganizationSubscription;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -83,6 +96,21 @@ const OrganizationSchema = new Schema<IOrganization, IOrganizationModel>(
         emailOnReviewReady: { type: Boolean, default: true },
         slackDigestWeekly: { type: Boolean, default: false },
       },
+    },
+    subscription: {
+      planId: { type: String, default: 'free_trial', trim: true },
+      planName: { type: String, default: 'Sandbox Evaluation', trim: true },
+      status: {
+        type: String,
+        enum: ['trial', 'active', 'past_due', 'cancelled'],
+        default: 'trial',
+      },
+      seatLimit: { type: Number, default: 25, min: 1 },
+      currentPeriodStart: { type: Date, default: null },
+      currentPeriodEnd: { type: Date, default: null },
+      lastPaymentOrderId: { type: String, default: null },
+      lastPaidAt: { type: Date, default: null },
+      appliedOrderIds: { type: [String], default: [] },
     },
   },
   {

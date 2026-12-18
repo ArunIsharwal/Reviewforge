@@ -15,6 +15,7 @@ import analyticsRoutes from './analytics.routes.js';
 import notificationRoutes from './notification.routes.js';
 import auditLogRoutes from './audit-log.routes.js';
 import securityRoutes from './security.routes.js';
+import paymentRoutes from './payment.routes.js';
 
 const apiRouter = express.Router();
 
@@ -35,5 +36,6 @@ apiRouter.use('/analytics', analyticsRoutes);
 apiRouter.use('/notifications', notificationRoutes);
 apiRouter.use('/audit-logs', auditLogRoutes);
 apiRouter.use('/security', securityRoutes);
+apiRouter.use('/payments', paymentRoutes);
 
 export default apiRouter;

@@ -13,6 +13,8 @@ import { PerformanceReview } from '../models/PerformanceReview.js';
 import { AISynthesisLog } from '../models/AISynthesisLog.js';
 import { Notification } from '../models/Notification.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { PaymentOrder } from '../models/PaymentOrder.js';
+import { PaymentWebhookEvent } from '../models/PaymentWebhookEvent.js';
 
 export interface IndexReport {
   modelName: string;
@@ -40,6 +42,8 @@ export async function ensureAllIndexes(): Promise<IndexReport[]> {
     AISynthesisLog,
     Notification,
     AuditLog,
+    PaymentOrder,
+    PaymentWebhookEvent,
   ];
 
   const reports: IndexReport[] = [];

@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
+  CreditCard,
   LogOut,
   X
 } from 'lucide-react';
@@ -166,12 +167,17 @@ export function Sidebar({
           }
         ]
       : []),
-    // Organization settings is administrative only
+    // Organization settings & billing are administrative only
     ...(activeRole === 'hr_admin'
       ? [
           {
             title: 'ADMINISTRATION',
             items: [
+              {
+                label: 'Billing & Payments',
+                href: '/billing',
+                icon: <CreditCard className="w-4 h-4 shrink-0" />
+              },
               {
                 label: 'Settings',
                 href: '/settings',

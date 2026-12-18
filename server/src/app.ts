@@ -1,4 +1,4 @@
-import express, { Express, Request, Response } from 'express';
+import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import { config } from './config/env.js';
 import { requestLogger } from './middleware/logger.js';
@@ -36,16 +36,41 @@ export function createApp(): Express {
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Test-Suite', 'X-Bypass-Rate-Limit', 'X-Test-Client-Id'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Requested-With',
+        'X-Test-Suite',
+        'X-Bypass-Rate-Limit',
+        'X-Test-Client-Id',
+        'Idempotency-Key',
+        'X-Razorpay-Signature',
+        'X-Razorpay-Event-Id',
+      ],
     })
   );
 
-  // 3. Body parsers with tight payload boundaries
-  app.use(express.json({ limit: '5mb' }));
+  // 3. Body parsers with tight payload boundaries (preserve raw bytes for webhook HMAC verification)
+  app.use(
+    express.json({
+      limit: '5mb',
+      verify: (req: Request, _res: Response, buf: Buffer) => {
+        if ((req.originalUrl || req.url || '').includes('/payments/webhook')) {
+          (req as any).rawBody = Buffer.from(buf);
+        }
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
   // 4. NoSQL Injection protection (blocks malicious $ operators & query poisoning)
-  app.use(nosqlInjectionGuard);
+  // Webhook payloads are HMAC-verified against exact raw bytes and parsed strictly by explicit fields
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if ((req.originalUrl || req.url || '').startsWith('/api/v1/payments/webhook')) {
+      return next();
+    }
+    return nosqlInjectionGuard(req, res, next);
+  });
 
   // 5. General API rate limiter (sliding window defense)
   app.use(generalApiLimiter.middleware());

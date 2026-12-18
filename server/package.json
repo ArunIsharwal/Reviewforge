@@ -25,6 +25,7 @@
     "test:analytics": "node --no-warnings tests/analytics.test.mjs",
     "test:notifications": "node --no-warnings tests/notification-audit.test.mjs",
     "test:security": "node --no-warnings tests/security-optimization.test.mjs",
+    "test:payments": "node --no-warnings tests/payment.test.mjs",
     "test:e2e": "node --no-warnings tests/e2e-system-integration.test.mjs"
   },
   "dependencies": {
@@ -37,8 +38,8 @@
     "express": "^5.2.1",
     "jose": "^5.9.6",
     "mongoose": "^9.1.4",
+    "razorpay": "^2.9.8",
     "typescript": "^5.7.3",
     "zod": "^3.24.1"
-  },
-  "devDependencies": {}
+  }
 }

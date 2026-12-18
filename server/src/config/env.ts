@@ -45,6 +45,12 @@ const envSchema = z.object({
   GEMINI_ENABLED: booleanFromEnv(true),
   GEMINI_ALLOW_REAL_EMPLOYEE_DATA: booleanFromEnv(false),
 
+  // Razorpay Payment Gateway (server-only secrets - NEVER expose to frontend)
+  RAZORPAY_KEY_ID: z.string().optional().default(''),
+  RAZORPAY_KEY_SECRET: z.string().optional().default(''),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(''),
+  RAZORPAY_CURRENCY: z.string().default('INR'),
+
   // Seed Admin
   SEED_ADMIN_NAME: z.string().default('ReviewForge Admin'),
   SEED_ADMIN_EMAIL: z.string().default('admin@gmail.com'),

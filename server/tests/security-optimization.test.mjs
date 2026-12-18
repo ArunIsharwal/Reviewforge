@@ -595,9 +595,9 @@ async function runTestSuite() {
     const indexReports = await ensureAllIndexes();
     recordTest(
       'Index Optimization: All Collections Inspected',
-      '14 collections verified',
+      '16 collections verified',
       `${indexReports.length} collections`,
-      indexReports.length === 14
+      indexReports.length === 16
     );
 
     const usersReport = indexReports.find((r) => r.modelName === 'User');
@@ -625,9 +625,9 @@ async function runTestSuite() {
     recordTest('HR Admin Query Database Indexes Status', 'HTTP 200', `HTTP ${adminIndexesRes.statusCode}`, adminIndexesRes.statusCode === 200);
     recordTest(
       'Database Index Report Collection Count',
-      '14 collections reported',
+      '16 collections reported',
       `${adminIndexesRes.body?.collectionCount} collections`,
-      adminIndexesRes.body?.collectionCount === 14
+      adminIndexesRes.body?.collectionCount === 16
     );
 
     // RBAC: Employee blocked from database index inspection

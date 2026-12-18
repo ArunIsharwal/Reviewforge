@@ -2,6 +2,7 @@ import express, { Request, Response } from 'express';
 import { checkDatabaseHealth } from '../config/database.js';
 import { config } from '../config/env.js';
 import { isGeminiConfigured } from '../config/gemini.js';
+import { getGatewayStatus } from '../services/razorpay.service.js';
 
 const router = express.Router();
 
@@ -30,6 +31,7 @@ router.get('/', async (_req: Request, res: Response) => {
             : 'awaiting_key',
         model: config.GEMINI_MODEL,
       },
+      payments: getGatewayStatus(),
     },
   });
 });

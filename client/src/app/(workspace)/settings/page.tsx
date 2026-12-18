@@ -18,7 +18,8 @@ import {
   UserPlus,
   CheckCircle2,
   AlertTriangle,
-  ExternalLink
+  ExternalLink,
+  CreditCard
 } from 'lucide-react';
 import Link from 'next/link';
 import { apiClient } from '@/lib/api-client';
@@ -53,6 +54,14 @@ export default function SettingsPage() {
       database: { connected: boolean; status: string; message: string; dbName: string };
       ai: { configured: boolean; status: string; model: string; message: string; allowRealEmployeeData?: boolean };
       auth: { configured: boolean; message: string };
+      payments?: {
+        provider: string;
+        configured: boolean;
+        webhookConfigured: boolean;
+        mode: string;
+        currency: string;
+        message: string;
+      };
     };
   } | null>(null);
 
@@ -334,6 +343,52 @@ export default function SettingsPage() {
                     <Link href="/login">
                       <Button type="button" variant="secondary" size="sm" rightIcon={<ExternalLink className="w-3.5 h-3.5" />}>
                         Open Login Portal
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Razorpay Payment Gateway Box */}
+                <div className="p-4 rounded-xl border border-[#E6E8E1] bg-[#FAFBF8] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-[#17251F]" />
+                      <span className="font-bold text-sm text-[#17251F]">Razorpay Payment Gateway (India)</span>
+                    </div>
+                    {healthData?.services.payments?.configured ? (
+                      <Badge variant="lime" className="gap-1">
+                        <CheckCircle2 className="w-3 h-3 text-[#2C5E1A]" /> {healthData.services.payments.mode === 'live' ? 'Live Ready' : 'Test Mode Ready'}
+                      </Badge>
+                    ) : (
+                      <Badge variant="amber" className="gap-1">
+                        <AlertTriangle className="w-3 h-3 text-[#92540D]" /> Awaiting Keys
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-[#747D75] leading-relaxed">
+                    {healthData?.services.payments?.message || 'Checking Razorpay payment gateway configuration...'}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#E6E8E1] text-[11px]">
+                    <div>
+                      <span className="text-[#747D75] block">Default Currency:</span>
+                      <span className="font-mono font-bold text-[#17251F]">{healthData?.services.payments?.currency || 'INR'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[#747D75] block">Webhook Signature:</span>
+                      <span className="font-bold text-[#17251F]">
+                        {healthData?.services.payments?.webhookConfigured ? 'HMAC-SHA256 Active' : 'Secret Pending'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#747D75] block">Supported Methods:</span>
+                      <span className="font-bold text-[#17251F]">UPI, Cards, NetBanking, Wallets</span>
+                    </div>
+                  </div>
+                  <div className="pt-2 flex items-center justify-between">
+                    <span className="text-[11px] text-[#747D75]">Manage plans, checkout, receipts, and refunds:</span>
+                    <Link href="/billing">
+                      <Button type="button" variant="primary" size="sm" rightIcon={<ExternalLink className="w-3.5 h-3.5" />}>
+                        Open Billing & Payments
                       </Button>
                     </Link>
                   </div>

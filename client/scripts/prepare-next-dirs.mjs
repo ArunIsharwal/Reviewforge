@@ -81,6 +81,7 @@ function precreateSegments(baseDir, outAppDir) {
   '(workspace)/reviews.segments/reviews',
   '(workspace)/studio.segments/studio',
   '(workspace)/audit-log.segments/audit-log',
+  '(workspace)/billing.segments/billing',
 ].forEach((rel) => {
   const p = path.join('.next', 'server', 'app', rel);
   if (!fs.existsSync(p)) fs.mkdirSync(p, { recursive: true });
