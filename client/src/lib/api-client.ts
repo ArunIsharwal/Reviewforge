@@ -875,6 +875,62 @@ class ApiClient {
   ): Promise<ApiResponse<T>> {
     return this.post<T>(`/payments/orders/${encodeURIComponent(id)}/refund`, data);
   }
+
+  // Public SaaS Self-Serve Purchase & Workspace Onboarding Endpoints
+  public async getPublicBillingPlans<T = any>(): Promise<ApiResponse<T>> {
+    return this.get<T>('/payments/public/plans');
+  }
+
+  public async createPublicCheckoutOrder<T = any>(
+    data: {
+      planId: 'starter_cycle' | 'growth_annual' | 'enterprise_annual';
+      companyName: string;
+      industry?: string;
+      adminName: string;
+      adminEmail: string;
+      password: string;
+      gstin?: string;
+      billingAddress?: string;
+      idempotencyKey?: string;
+    },
+    idempotencyKey?: string
+  ): Promise<ApiResponse<T>> {
+    return this.post<T>('/payments/public/orders', data, {
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    });
+  }
+
+  public async verifyPublicCheckoutPayment<T = any>(data: {
+    orderId: string;
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+  }): Promise<ApiResponse<T>> {
+    return this.post<T>('/payments/public/verify', data);
+  }
+
+  public async cancelPublicCheckoutOrder<T = any>(
+    id: string,
+    razorpayOrderId: string,
+    reason?: string
+  ): Promise<ApiResponse<T>> {
+    return this.post<T>(`/payments/public/orders/${encodeURIComponent(id)}/cancel`, {
+      razorpayOrderId,
+      ...(reason ? { reason } : {}),
+    });
+  }
+
+  public async recordPublicCheckoutFailure<T = any>(
+    id: string,
+    data: {
+      razorpayOrderId: string;
+      razorpayPaymentId?: string;
+      errorCode?: string;
+      errorDescription?: string;
+    }
+  ): Promise<ApiResponse<T>> {
+    return this.post<T>(`/payments/public/orders/${encodeURIComponent(id)}/failure`, data);
+  }
 }
 
 export const apiClient = new ApiClient(BASE_URL);

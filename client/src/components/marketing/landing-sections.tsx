@@ -67,14 +67,14 @@ export function MarketingNavbar() {
               Sign In
             </Button>
           </Link>
-          <Link href="/dashboard">
+          <Link href="/get-started">
             <Button
               variant="accent"
               size="sm"
               rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               className="font-bold shadow-md hover:shadow-lg"
             >
-              Open Live Workspace
+              Buy Plan / Get Started
             </Button>
           </Link>
         </div>
@@ -778,125 +778,118 @@ export function SecuritySection() {
 }
 
 export function PricingSection() {
-  const [employeeCount, setEmployeeCount] = useState(60);
-  const costPerEmployee = 25;
-  const annualInvestment = employeeCount * costPerEmployee;
-  const estimatedHoursSaved = employeeCount * 4.5;
-  const estimatedDollarSavings = Math.round(estimatedHoursSaved * 85); // $85/hr manager rate
+  const plans = [
+    {
+      id: 'starter_cycle',
+      badge: 'Small Teams',
+      name: 'Starter Review Cycle',
+      price: '₹4,999',
+      seats: 'Up to 25 evaluated employees',
+      desc: 'Launch structured annual 360° appraisals with Q1–Q4 OKRs and anonymous peer feedback.',
+      features: [
+        'Up to 25 employee seats',
+        '1 annual 360° review cycle & OKRs',
+        'Anonymous peer feedback & self-reflections',
+        'PDF review exports & RBAC security',
+      ],
+      recommended: false,
+    },
+    {
+      id: 'growth_annual',
+      badge: 'Most Popular',
+      name: 'Growth Annual Plan',
+      price: '₹14,999',
+      seats: 'Up to 75 evaluated employees',
+      desc: 'Full AI Review Studio powered by Google Gemini with calibration & executive analytics.',
+      features: [
+        'Up to 75 employee seats',
+        'Unlimited cycles & OKR tracking',
+        'AI Review Studio with evidence inspector',
+        'Dual-approval queue & analytics exports',
+      ],
+      recommended: true,
+    },
+    {
+      id: 'enterprise_annual',
+      badge: 'Enterprise',
+      name: 'Enterprise Annual Plan',
+      price: '₹39,999',
+      seats: 'Up to 250 evaluated employees',
+      desc: 'Enterprise governance, high-capacity AI synthesis, GST invoicing, and full audit logs.',
+      features: [
+        'Up to 250 employee seats',
+        'Multi-department calibration suite',
+        'Priority AI synthesis & audit logging',
+        'Dedicated onboarding & webhook auditing',
+      ],
+      recommended: false,
+    },
+  ];
 
   return (
     <section id="pricing" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div className="text-center max-w-2xl mx-auto mb-12">
-        <Badge variant="amber">Proposed Commercial Model</Badge>
+        <Badge variant="lime" dot>Simple Annual Plans (INR)</Badge>
         <h2 className="mt-3 text-3xl font-extrabold text-[#17251F] tracking-tight sm:text-4xl">
-          Transparent, employee-based pricing.
+          Start your private company workspace today.
         </h2>
         <p className="mt-3 text-sm text-[#747D75]">
-          Proposed pricing hypothesis for enterprise calibration ($25/evaluated employee annually).
+          Pay securely via Razorpay (UPI, Cards, Net Banking, Wallets) and receive an isolated HR Admin workspace instantly.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center max-w-5xl mx-auto">
-        {/* Pricing Card */}
-        <div className="md:col-span-6 bg-[#FFFFFF] border-2 border-[#17251F] rounded-2xl p-8 shadow-xl relative">
-          <div className="absolute -top-3.5 right-6">
-            <Badge variant="forest">Proposed Hypothesis</Badge>
-          </div>
-
-          <div className="text-xs font-bold text-[#747D75] uppercase tracking-wider">
-            Enterprise Annual Evaluation
-          </div>
-
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-5xl font-black text-[#17251F]">$25</span>
-            <span className="text-xs text-[#747D75]">per employee evaluated / year</span>
-          </div>
-
-          <p className="mt-3 text-xs text-[#747D75] leading-relaxed">
-            Full annual 360° review cycle including all 4 quarters of OKRs, multi-rater feedback,
-            AI synthesis studio, and manager calibration workflow.
-          </p>
-
-          <div className="my-6 border-t border-[#E6E8E1] pt-6 space-y-3 text-xs text-[#202820]">
-            {[
-              'Unlimited 360 peer feedback requests',
-              'Full quarterly OKR tracking (Q1–Q4)',
-              'AI Review Studio with local mock / API integration',
-              'Evidence inspector with audit traceability',
-              'Print-ready executive PDF report exports',
-              'Role-based security (HR, Manager, Employee)'
-            ].map((item, idx) => (
-              <div key={idx} className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#2C5E1A] shrink-0" />
-                <span>{item}</span>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto">
+        {plans.map((plan) => (
+          <div
+            key={plan.id}
+            className={`bg-[#FFFFFF] rounded-2xl p-7 flex flex-col justify-between relative transition-all ${
+              plan.recommended
+                ? 'border-2 border-[#17251F] shadow-xl'
+                : 'border border-[#E6E8E1] shadow-sm hover:border-[#CADACD]'
+            }`}
+          >
+            {plan.recommended && (
+              <div className="absolute -top-3.5 right-6">
+                <Badge variant="forest">{plan.badge}</Badge>
               </div>
-            ))}
-          </div>
+            )}
 
-          <Link href="/dashboard" className="block w-full">
-            <Button variant="primary" size="md" className="w-full">
-              Explore Demo Workspace
-            </Button>
-          </Link>
-          <div className="text-center text-[10px] text-[#747D75] mt-3">
-            No credit card required. Works immediately in demo sandbox.
-          </div>
-        </div>
-
-        {/* Interactive ROI Calculator Card */}
-        <div className="md:col-span-6 p-7 bg-[#FFFFFF] border border-[#E6E8E1] rounded-2xl shadow-sm space-y-6">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#17251F] uppercase tracking-wider">
-            <Calculator className="w-4 h-4 text-[#5876D8]" />
-            <span>Interactive ROI & Time Savings Calculator</span>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex justify-between text-xs font-bold text-[#17251F]">
-              <span>Company Size (Evaluated Employees)</span>
-              <span className="font-mono text-base">{employeeCount} People</span>
-            </div>
-            <input
-              type="range"
-              min={15}
-              max={250}
-              step={5}
-              value={employeeCount}
-              onChange={e => setEmployeeCount(parseInt(e.target.value))}
-              className="w-full accent-[#17251F] cursor-pointer"
-            />
-            <div className="flex justify-between text-[11px] text-[#747D75]">
-              <span>15 Employees</span>
-              <span>250 Employees</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="p-3 bg-[#FAFBF8] border border-[#E6E8E1] rounded-xl">
-              <span className="text-[10px] text-[#747D75] font-bold uppercase">Estimated Annual Cost</span>
-              <div className="text-xl font-bold text-[#17251F] mt-1 font-mono">
-                ${annualInvestment.toLocaleString()}
-              </div>
-            </div>
-            <div className="p-3 bg-[#EEF9D1] border border-[#D6EFA0] rounded-xl">
-              <span className="text-[10px] text-[#2C5E1A] font-bold uppercase">Manager Hours Saved</span>
-              <div className="text-xl font-bold text-[#2C5E1A] mt-1 font-mono">
-                {Math.round(estimatedHoursSaved)} hrs
-              </div>
-            </div>
-          </div>
-
-          <div className="p-4 bg-[#17251F] text-white rounded-xl text-xs flex items-center justify-between">
             <div>
-              <div className="text-[10px] text-[#C8ED78] font-bold uppercase">Estimated Net Productivity Gain</div>
-              <div className="text-lg font-black text-white font-mono mt-0.5">
-                ${(estimatedDollarSavings - annualInvestment).toLocaleString()}
+              {!plan.recommended && <Badge variant="default">{plan.badge}</Badge>}
+              <div className="text-base font-bold text-[#17251F] mt-3">{plan.name}</div>
+              <div className="mt-3 flex items-baseline gap-1.5">
+                <span className="text-4xl font-black text-[#17251F]">{plan.price}</span>
+                <span className="text-xs text-[#747D75]">+ 18% GST / year</span>
+              </div>
+              <div className="text-xs font-semibold text-[#2C5E1A] mt-1">{plan.seats}</div>
+              <p className="mt-3 text-xs text-[#747D75] leading-relaxed">{plan.desc}</p>
+
+              <div className="my-5 border-t border-[#E6E8E1] pt-5 space-y-2.5 text-xs text-[#202820]">
+                {plan.features.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#2C5E1A] shrink-0" />
+                    <span>{item}</span>
+                  </div>
+                ))}
               </div>
             </div>
-            <Badge variant="lime">
-              {Math.round((estimatedDollarSavings / Math.max(1, annualInvestment)))}x ROI
-            </Badge>
+
+            <Link href={`/get-started?plan=${plan.id}`} className="block w-full">
+              <Button
+                variant={plan.recommended ? 'accent' : 'primary'}
+                size="md"
+                className="w-full font-bold"
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+              >
+                Purchase {plan.name.split(' ')[0]}
+              </Button>
+            </Link>
           </div>
-        </div>
+        ))}
+      </div>
+
+      <div className="text-center text-xs text-[#747D75] mt-6">
+        Already a customer? <Link href="/login" className="text-[#5876D8] font-semibold hover:underline">Sign in</Link> to upgrade or add seats from Billing & Payments.
       </div>
     </section>
   );

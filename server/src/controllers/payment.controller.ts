@@ -8,9 +8,11 @@ import {
   PaymentEventSource,
 } from '../models/PaymentOrder.js';
 import { PaymentWebhookEvent } from '../models/PaymentWebhookEvent.js';
-import { Organization } from '../models/Organization.js';
+import { Organization, IOrganization } from '../models/Organization.js';
+import { User, IUser } from '../models/User.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Notification } from '../models/Notification.js';
+import { generateAccessToken, generateRefreshToken } from '../utils/token.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
   calculateServerOrderAmount,
@@ -1584,6 +1586,16 @@ export async function handleRazorpayWebhook(
       });
       activeOrder = reconciled.order;
 
+      // Auto-provision brand-new customer company if webhook arrived before/instead of browser /verify
+      if (activeOrder.status === 'Successful' && activeOrder.pendingOnboarding) {
+        try {
+          const prov = await provisionTenantFromOrder(activeOrder);
+          activeOrder = prov.order;
+        } catch (provErr: any) {
+          console.error('Webhook tenant auto-provisioning error:', provErr?.message || provErr);
+        }
+      }
+
       await writePaymentAuditLog({
         organizationId: activeOrder.organizationId,
         actorId: 'razorpay_webhook',
@@ -1673,5 +1685,653 @@ export async function handleRazorpayWebhook(
       success: false,
       error: 'Webhook processing error.',
     });
+  }
+}
+
+/* =========================================================================
+ * PUBLIC MULTI-TENANT SAAS PURCHASE & AUTO-ONBOARDING FLOW
+ * Allows brand-new companies to purchase a plan and receive their own
+ * completely isolated ReviewForge Organization + HR Admin workspace.
+ * They NEVER access the website owner's organization or credentials.
+ * ========================================================================= */
+
+const publicCheckoutOrderSchema = z
+  .object({
+    planId: z.enum(['starter_cycle', 'growth_annual', 'enterprise_annual']),
+    companyName: z.string().trim().min(2, 'Company name must be at least 2 characters').max(120),
+    industry: z.string().trim().max(100).optional().default('Technology & SaaS'),
+    adminName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
+    adminEmail: z.string().trim().email('Please provide a valid work email address').max(150),
+    password: z.string().min(8, 'Password must be at least 8 characters long').max(128),
+    gstin: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .refine((val) => val === '' || GSTIN_REGEX.test(val), 'Invalid GSTIN format (15 characters)')
+      .optional(),
+    billingAddress: z.string().trim().max(300).optional(),
+    idempotencyKey: z.string().trim().min(8).max(128).optional(),
+  })
+  .strict();
+
+const publicCancelFailureSchema = z
+  .object({
+    razorpayOrderId: z.string().trim().min(4).max(80),
+    razorpayPaymentId: z.string().trim().max(80).optional(),
+    errorCode: z.string().trim().max(80).optional(),
+    errorDescription: z.string().trim().max(400).optional(),
+    reason: z.string().trim().max(300).optional(),
+  })
+  .strict();
+
+function slugifyOrgName(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  return base || 'company';
+}
+
+/**
+ * Idempotently provisions an isolated Organization + HR Admin User for a verified
+ * public checkout PaymentOrder. Safe under concurrent `/verify` + webhook delivery.
+ */
+async function provisionTenantFromOrder(order: IPaymentOrder): Promise<{
+  order: IPaymentOrder;
+  organization: IOrganization | null;
+  user: IUser | null;
+}> {
+  // Already provisioned? Return existing entities cleanly
+  if (order.provisionedOrganizationId && order.provisionedUserId) {
+    const [existingOrg, existingUser] = await Promise.all([
+      Organization.findOne({ id: order.provisionedOrganizationId }),
+      User.findById(order.provisionedUserId),
+    ]);
+    return { order, organization: existingOrg, user: existingUser };
+  }
+
+  const onboarding = order.pendingOnboarding;
+  if (!onboarding) {
+    return { order, organization: null, user: null };
+  }
+
+  const normalizedEmail = onboarding.adminEmail.toLowerCase().trim();
+  const plan = getBillingPlanById(order.planId);
+  const now = new Date();
+  const durationDays = plan?.durationDays || 365;
+  const periodEnd = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  const seatLimit = order.orderDetails?.seatsGranted || plan?.seatsPerUnit || 25;
+
+  // Check if user already provisioned by a racing webhook/verify call
+  let user = await User.findOne({ email: normalizedEmail });
+  let org: IOrganization | null = null;
+
+  if (user) {
+    org = await Organization.findOne({ id: user.organizationId });
+  } else {
+    const suffix = crypto.randomBytes(4).toString('hex');
+    const orgSlug = `${slugifyOrgName(onboarding.companyName)}-${suffix}`;
+    const orgId = `org_${orgSlug}`;
+
+    org = await Organization.create({
+      id: orgId,
+      name: onboarding.companyName,
+      slug: orgSlug,
+      industry: onboarding.industry || 'Technology & SaaS',
+      subscription: {
+        planId: plan?.id || order.planId,
+        planName: plan?.name || order.planName,
+        status: 'active',
+        seatLimit,
+        currentPeriodStart: now,
+        currentPeriodEnd: periodEnd,
+        lastPaymentOrderId: order.id,
+        lastPaidAt: order.paidAt || now,
+        appliedOrderIds: [order.id],
+      },
+    });
+
+    try {
+      user = await User.create({
+        name: onboarding.adminName,
+        email: normalizedEmail,
+        passwordHash: onboarding.passwordHash,
+        role: 'hr_admin',
+        organizationId: org.id,
+        status: 'active',
+        lastLoginAt: now,
+      });
+    } catch (err: any) {
+      if (err?.code === 11000) {
+        // Race condition: fetch user created by concurrent call and clean up unused org
+        await Organization.deleteOne({ id: org.id }).catch(() => {});
+        user = await User.findOne({ email: normalizedEmail });
+        if (user) org = await Organization.findOne({ id: user.organizationId });
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  if (org && user) {
+    const updatedOrder = await PaymentOrder.findOneAndUpdate(
+      { id: order.id },
+      {
+        $set: {
+          organizationId: org.id,
+          userId: String(user._id),
+          provisionedOrganizationId: org.id,
+          provisionedUserId: String(user._id),
+          subscriptionApplied: true,
+        },
+        $unset: { pendingOnboarding: 1 },
+      },
+      { new: true }
+    );
+
+    await writePaymentAuditLog({
+      organizationId: org.id,
+      actorId: String(user._id),
+      actorName: user.name,
+      actorRole: 'hr_admin',
+      action: 'TENANT_PROVISIONED_ON_PAYMENT',
+      target: `${org.name} (${org.id})`,
+      details: `Provisioned isolated workspace on ${order.planName} after verified Razorpay payment (${order.razorpayPaymentId || order.id}).`,
+    });
+
+    await writePaymentNotification({
+      organizationId: org.id,
+      userId: String(user._id),
+      title: `Welcome to ReviewForge, ${org.name}!`,
+      message: `Your ${order.planName} subscription (${seatLimit} seats) is now active. Start by adding departments and employees.`,
+    });
+
+    return { order: updatedOrder || order, organization: org, user };
+  }
+
+  return { order, organization: org, user };
+}
+
+/**
+ * GET /api/v1/payments/public/plans
+ * Public SaaS pricing catalog for prospective new companies (excludes seat add-ons).
+ */
+export async function getPublicBillingPlans(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const plans = getPublicPlansCatalog().filter((p) => p.category === 'subscription');
+    res.status(200).json({
+      success: true,
+      data: {
+        plans,
+        gateway: getGatewayStatus(),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/v1/payments/public/orders
+ * Public endpoint allowing a brand-new company to create a Razorpay order
+ * before account activation. NO real User or Organization is created until
+ * payment signature + live gateway capture succeed.
+ */
+export async function createPublicCheckoutOrder(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!isRazorpayConfigured()) {
+      res.status(503).json({
+        success: false,
+        code: 'PAYMENT_GATEWAY_NOT_CONFIGURED',
+        error:
+          'Online checkout is temporarily unavailable because Razorpay credentials are not configured on the server.',
+      });
+      return;
+    }
+
+    const parsed = publicCheckoutOrderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        code: 'VALIDATION_ERROR',
+        error: parsed.error.issues[0]?.message || 'Please check your company and billing details.',
+        issues: parsed.error.issues.map((i) => ({
+          field: i.path.join('.') || 'body',
+          message: i.message,
+        })),
+      });
+      return;
+    }
+
+    const { planId, companyName, industry, adminName, adminEmail, password, gstin, billingAddress } =
+      parsed.data;
+    const normalizedEmail = adminEmail.toLowerCase().trim();
+    const headerKey =
+      typeof req.headers['idempotency-key'] === 'string'
+        ? req.headers['idempotency-key'].trim()
+        : undefined;
+    const idempotencyKey = parsed.data.idempotencyKey || headerKey || undefined;
+
+    // Prevent duplicate accounts: existing users should sign in & upgrade from /billing
+    const existingUser = await User.findOne({ email: normalizedEmail }).lean();
+    if (existingUser) {
+      res.status(409).json({
+        success: false,
+        code: 'EMAIL_ALREADY_REGISTERED',
+        error:
+          'An account with this work email already exists. Please sign in and upgrade or add seats from Billing & Payments.',
+      });
+      return;
+    }
+
+    // Check idempotency replay for this public checkout attempt
+    if (idempotencyKey) {
+      const existingOrder = await PaymentOrder.findOne({
+        idempotencyKey,
+        userEmail: normalizedEmail,
+      });
+      if (existingOrder) {
+        res.status(200).json({
+          success: true,
+          idempotentReplay: true,
+          data: {
+            order: existingOrder.toJSON(),
+            checkout: {
+              keyId: getRazorpayKeyId(),
+              razorpayOrderId: existingOrder.razorpayOrderId,
+              amount: existingOrder.amountPaise,
+              currency: existingOrder.currency,
+              name: 'ReviewForge',
+              description: `${existingOrder.planName} • Incl. ${existingOrder.taxRatePercent}% GST`,
+              prefill: {
+                name: adminName,
+                email: normalizedEmail,
+              },
+              notes: {
+                internalOrderId: existingOrder.id,
+                planId: existingOrder.planId,
+                flow: 'public_onboarding',
+              },
+            },
+          },
+        });
+        return;
+      }
+    }
+
+    const pricing = calculateServerOrderAmount(planId, 1);
+    const passwordHash = await User.hashPassword(password);
+    const internalOrderId = `ord_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`;
+    const pendingOrgId = `org-pending-${internalOrderId}`;
+    const receipt = `rf_pub_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`.slice(0, 40);
+
+    let gatewayOrder;
+    try {
+      gatewayOrder = await createGatewayOrder({
+        amount: pricing.amountPaise,
+        currency: pricing.currency,
+        receipt,
+        notes: {
+          internalOrderId,
+          flow: 'public_onboarding',
+          companyName: companyName.slice(0, 60),
+          planId: pricing.plan.id,
+        },
+      });
+    } catch (gatewayErr: any) {
+      const description =
+        gatewayErr?.error?.description || gatewayErr?.message || 'Failed to create order with Razorpay.';
+      throw new AppError(`Payment gateway error: ${description}`, 502, {
+        code: 'GATEWAY_ORDER_FAILED',
+      });
+    }
+
+    const now = new Date();
+    const orderDoc = await PaymentOrder.create({
+      id: internalOrderId,
+      organizationId: pendingOrgId,
+      userId: `pending-${internalOrderId}`,
+      userName: adminName,
+      userEmail: normalizedEmail,
+      planId: pricing.plan.id,
+      planName: pricing.plan.name,
+      planCategory: pricing.plan.category,
+      quantity: 1,
+      amountPaise: pricing.amountPaise,
+      amount: pricing.amountInr,
+      subtotalPaise: pricing.subtotalPaise,
+      taxPaise: pricing.taxPaise,
+      taxRatePercent: pricing.taxRatePercent,
+      currency: pricing.currency,
+      receipt,
+      gateway: 'razorpay',
+      razorpayOrderId: gatewayOrder.id,
+      paymentMethod: null,
+      status: 'Pending',
+      ...(idempotencyKey ? { idempotencyKey } : {}),
+      signatureVerified: false,
+      gatewayVerified: false,
+      subscriptionApplied: false,
+      pendingOnboarding: {
+        companyName,
+        industry,
+        adminName,
+        adminEmail: normalizedEmail,
+        passwordHash,
+      },
+      transactionTimestamp: now,
+      orderDetails: {
+        planName: pricing.plan.name,
+        planCategory: pricing.plan.category,
+        billingCycle: pricing.plan.billingCycle,
+        quantity: 1,
+        unitPricePaise: pricing.unitPricePaise,
+        subtotalPaise: pricing.subtotalPaise,
+        taxRatePercent: pricing.taxRatePercent,
+        taxPaise: pricing.taxPaise,
+        seatsGranted: pricing.seatsGranted,
+        durationDays: pricing.plan.durationDays,
+        features: pricing.plan.features,
+        companyName,
+        billingEmail: normalizedEmail,
+        ...(gstin ? { gstin } : {}),
+        ...(billingAddress ? { billingAddress } : {}),
+      },
+      statusHistory: [
+        {
+          status: 'Pending',
+          source: 'client_checkout',
+          reason: `Public onboarding order created for ${companyName} (${gatewayOrder.id})`,
+          timestamp: now,
+        },
+      ],
+      notes: {
+        flow: 'public_onboarding',
+        planId: pricing.plan.id,
+      },
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        order: orderDoc.toJSON(),
+        checkout: {
+          keyId: getRazorpayKeyId(),
+          razorpayOrderId: gatewayOrder.id,
+          amount: pricing.amountPaise,
+          currency: pricing.currency,
+          name: 'ReviewForge',
+          description: `${pricing.plan.name} • Incl. ${pricing.taxRatePercent}% GST`,
+          prefill: {
+            name: adminName,
+            email: normalizedEmail,
+          },
+          notes: {
+            internalOrderId: orderDoc.id,
+            planId: pricing.plan.id,
+            flow: 'public_onboarding',
+          },
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/v1/payments/public/verify
+ * Verifies Razorpay signature + live payment capture for a new company purchase,
+ * provisions their isolated Organization + HR Admin account, and returns JWT tokens.
+ */
+export async function verifyPublicCheckoutPayment(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!isRazorpayConfigured()) {
+      res.status(503).json({
+        success: false,
+        code: 'PAYMENT_GATEWAY_NOT_CONFIGURED',
+        error: 'Razorpay credentials are not configured on the server.',
+      });
+      return;
+    }
+
+    const parsed = verifyPaymentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        code: 'VALIDATION_ERROR',
+        error: 'Invalid verification payload.',
+        issues: parsed.error.issues.map((i) => ({
+          field: i.path.join('.') || 'body',
+          message: i.message,
+        })),
+      });
+      return;
+    }
+
+    const { orderId, razorpayOrderId, razorpayPaymentId, razorpaySignature } = parsed.data;
+    const order = await PaymentOrder.findOne({ id: orderId });
+    if (!order || order.razorpayOrderId !== razorpayOrderId) {
+      res.status(404).json({
+        success: false,
+        code: 'ORDER_NOT_FOUND',
+        error: 'Matching checkout order was not found.',
+      });
+      return;
+    }
+
+    // Security guard: ensure this endpoint only verifies public onboarding orders
+    if (!order.pendingOnboarding && !order.provisionedOrganizationId) {
+      res.status(403).json({
+        success: false,
+        code: 'NOT_ONBOARDING_ORDER',
+        error: 'This order belongs to an existing account. Please sign in to manage it.',
+      });
+      return;
+    }
+
+    const isValidSig = verifyPaymentSignature({
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+    });
+    if (!isValidSig) {
+      res.status(400).json({
+        success: false,
+        code: 'INVALID_PAYMENT_SIGNATURE',
+        error: 'Payment signature verification failed. Workspace has NOT been created.',
+      });
+      return;
+    }
+
+    const gatewayPayment = await fetchGatewayPayment(razorpayPaymentId);
+    const result = await reconcileOrderWithGatewayPayment({
+      order,
+      payment: gatewayPayment,
+      source: 'server_verify',
+      signatureVerified: true,
+    });
+
+    if (result.order.status === 'Failed') {
+      res.status(400).json({
+        success: false,
+        code: 'PAYMENT_FAILED',
+        error: result.order.failureDescription || 'Payment failed at Razorpay.',
+        data: { order: result.order.toJSON() },
+      });
+      return;
+    }
+
+    if (result.order.status !== 'Successful') {
+      res.status(200).json({
+        success: true,
+        processing: true,
+        message: 'Payment authorized and processing. Your workspace will activate automatically upon confirmation.',
+        data: { order: result.order.toJSON() },
+      });
+      return;
+    }
+
+    const provisioned = await provisionTenantFromOrder(result.order);
+    if (!provisioned.user || !provisioned.organization) {
+      throw new AppError('Payment verified, but workspace provisioning encountered an issue. Please contact support with your Order ID.', 500);
+    }
+
+    const tokenPayload = {
+      id: provisioned.user._id.toString(),
+      email: provisioned.user.email,
+      name: provisioned.user.name,
+      role: provisioned.user.role,
+      organizationId: provisioned.organization.id,
+      employeeId: provisioned.user.employeeId,
+    };
+
+    const accessToken = await generateAccessToken(tokenPayload);
+    const refreshToken = await generateRefreshToken(tokenPayload);
+    provisioned.user.refreshToken = refreshToken;
+    provisioned.user.lastLoginAt = new Date();
+    await provisioned.user.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Payment verified! Welcome to ${provisioned.organization.name}.`,
+      accessToken,
+      refreshToken,
+      user: provisioned.user.toJSON(),
+      data: {
+        order: provisioned.order.toJSON(),
+        organization: provisioned.organization.toJSON(),
+        user: provisioned.user.toJSON(),
+        accessToken,
+        refreshToken,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/v1/payments/public/orders/:id/cancel
+ */
+export async function cancelPublicCheckoutOrder(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const orderId = getParamId(req.params.id);
+    const parsed = publicCancelFailureSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw new AppError('razorpayOrderId is required.', 400);
+    }
+
+    const order = await PaymentOrder.findOne({
+      id: orderId,
+      razorpayOrderId: parsed.data.razorpayOrderId,
+      organizationId: { $regex: '^org-pending-' },
+    });
+    if (!order || order.status === 'Successful' || order.status === 'Refunded') {
+      res.status(200).json({ success: true, ignored: true });
+      return;
+    }
+
+    const now = new Date();
+    const updated = await PaymentOrder.findOneAndUpdate(
+      { id: orderId, status: { $in: ['Pending', 'Processing', 'Failed'] } },
+      {
+        $set: {
+          status: 'Cancelled',
+          cancelledAt: now,
+          cancellationReason: parsed.data.reason || 'Checkout dismissed by new customer',
+        },
+        $push: {
+          statusHistory: {
+            status: 'Cancelled',
+            source: 'client_checkout',
+            reason: parsed.data.reason || 'Checkout dismissed by new customer',
+            timestamp: now,
+          },
+        },
+      },
+      { new: true }
+    );
+
+    res.status(200).json({
+      success: true,
+      data: { order: (updated || order).toJSON() },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/v1/payments/public/orders/:id/failure
+ */
+export async function recordPublicCheckoutFailure(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const orderId = getParamId(req.params.id);
+    const parsed = publicCancelFailureSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw new AppError('razorpayOrderId is required.', 400);
+    }
+
+    const order = await PaymentOrder.findOne({
+      id: orderId,
+      razorpayOrderId: parsed.data.razorpayOrderId,
+      organizationId: { $regex: '^org-pending-' },
+    });
+    if (!order || order.status === 'Successful' || order.status === 'Refunded') {
+      res.status(200).json({ success: true, ignored: true });
+      return;
+    }
+
+    const now = new Date();
+    const updated = await PaymentOrder.findOneAndUpdate(
+      { id: orderId, status: { $in: ['Pending', 'Processing', 'Failed'] } },
+      {
+        $set: {
+          status: 'Failed',
+          failedAt: now,
+          failureCode: parsed.data.errorCode || 'PAYMENT_FAILED',
+          failureDescription: parsed.data.errorDescription || 'Payment failed during checkout.',
+          ...(parsed.data.razorpayPaymentId ? { razorpayPaymentId: parsed.data.razorpayPaymentId } : {}),
+        },
+        $push: {
+          statusHistory: {
+            status: 'Failed',
+            source: 'client_checkout',
+            reason: `${parsed.data.errorCode || 'PAYMENT_FAILED'}: ${parsed.data.errorDescription || 'Payment failed'}`,
+            timestamp: now,
+          },
+        },
+      },
+      { new: true }
+    );
+
+    res.status(200).json({
+      success: true,
+      data: { order: (updated || order).toJSON() },
+    });
+  } catch (error) {
+    next(error);
   }
 }

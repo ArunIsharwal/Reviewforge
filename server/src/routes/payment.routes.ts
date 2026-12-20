@@ -1,11 +1,16 @@
 import express from 'express';
 import {
   getBillingPlans,
+  getPublicBillingPlans,
   getPaymentGatewayStatus,
   createPaymentOrder,
+  createPublicCheckoutOrder,
   verifyPayment,
+  verifyPublicCheckoutPayment,
   cancelPaymentOrder,
+  cancelPublicCheckoutOrder,
   recordPaymentFailure,
+  recordPublicCheckoutFailure,
   syncPaymentOrder,
   refundPaymentOrder,
   listPaymentOrders,
@@ -20,7 +25,14 @@ const router = express.Router();
 // Server-to-server Razorpay Webhook (authenticated strictly via HMAC-SHA256 x-razorpay-signature)
 router.post('/webhook', handleRazorpayWebhook);
 
-// Authenticated routes below
+// Public SaaS Self-Serve Purchase & Workspace Onboarding Endpoints (for brand-new companies!)
+router.get('/public/plans', getPublicBillingPlans);
+router.post('/public/orders', paymentRateLimiter.middleware(), createPublicCheckoutOrder);
+router.post('/public/verify', paymentRateLimiter.middleware(), verifyPublicCheckoutPayment);
+router.post('/public/orders/:id/cancel', paymentRateLimiter.middleware(), cancelPublicCheckoutOrder);
+router.post('/public/orders/:id/failure', paymentRateLimiter.middleware(), recordPublicCheckoutFailure);
+
+// Authenticated routes below (for existing organizations & owner HR Admin)
 router.use(authenticate);
 
 // Plans catalog & gateway readiness (readable by authenticated users so UI can show active plan)

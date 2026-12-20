@@ -173,6 +173,13 @@ export default function LoginPage() {
               </button>
             </div>
           </div>
+
+          <div className="mt-5 pt-4 border-t border-[#E6E8E1] text-center text-xs text-[#747D75]">
+            New company?{' '}
+            <Link href="/get-started" className="font-bold text-[#17251F] underline decoration-[#C8ED78] decoration-2 hover:text-[#2C5E1A]">
+              Buy a plan &amp; create your workspace →
+            </Link>
+          </div>
         </div>
       </div>
     </div>

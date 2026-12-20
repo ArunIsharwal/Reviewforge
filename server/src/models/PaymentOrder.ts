@@ -59,6 +59,14 @@ export interface IPaymentMethodDetails {
   cardType?: string | null;
 }
 
+export interface IPendingOnboarding {
+  companyName: string;
+  industry?: string;
+  adminName: string;
+  adminEmail: string;
+  passwordHash: string;
+}
+
 export interface IPaymentOrder extends Document {
   id: string;
   organizationId: string;
@@ -89,6 +97,9 @@ export interface IPaymentOrder extends Document {
   signatureVerified: boolean;
   gatewayVerified: boolean;
   subscriptionApplied: boolean;
+  pendingOnboarding?: IPendingOnboarding;
+  provisionedOrganizationId?: string | null;
+  provisionedUserId?: string | null;
   verifiedAt?: Date | null;
   paidAt?: Date | null;
   failedAt?: Date | null;
@@ -309,6 +320,21 @@ const PaymentOrderSchema = new Schema<IPaymentOrder>(
       type: Boolean,
       default: false,
     },
+    pendingOnboarding: {
+      type: new Schema<IPendingOnboarding>(
+        {
+          companyName: { type: String, required: true, trim: true },
+          industry: { type: String, trim: true, default: 'Technology & SaaS' },
+          adminName: { type: String, required: true, trim: true },
+          adminEmail: { type: String, required: true, trim: true, lowercase: true },
+          passwordHash: { type: String, required: true },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
+    provisionedOrganizationId: { type: String, trim: true, default: null },
+    provisionedUserId: { type: String, trim: true, default: null },
     verifiedAt: { type: Date, default: null },
     paidAt: { type: Date, default: null },
     failedAt: { type: Date, default: null },
@@ -345,6 +371,8 @@ const PaymentOrderSchema = new Schema<IPaymentOrder>(
       transform(_doc, ret) {
         delete (ret as any)._id;
         delete (ret as any).__v;
+        // Never expose stored password hash in any API response
+        delete (ret as any).pendingOnboarding;
         if (ret.notes instanceof Map) {
           (ret as any).notes = Object.fromEntries(ret.notes);
         }
