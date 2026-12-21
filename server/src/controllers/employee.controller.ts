@@ -2,8 +2,50 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { Employee, IEmployee } from '../models/Employee.js';
 import { Department } from '../models/Department.js';
+import { Organization } from '../models/Organization.js';
 import { User, UserRole } from '../models/User.js';
 import { AppError } from '../middleware/errorHandler.js';
+
+async function getOrganizationSeatState(orgId: string) {
+  const [org, activeSeats] = await Promise.all([
+    Organization.findOne({ id: orgId }).select('id name subscription').lean(),
+    Employee.countDocuments({ organizationId: orgId, isDeactivated: { $ne: true } }),
+  ]);
+
+  const seatLimit = Math.max(1, Number(org?.subscription?.seatLimit ?? 25));
+  const planName = org?.subscription?.planName || 'Sandbox Evaluation';
+  const planId = org?.subscription?.planId || 'free_trial';
+  const status = org?.subscription?.status || 'trial';
+
+  return {
+    organizationId: orgId,
+    organizationName: org?.name || 'ReviewForge Workspace',
+    planId,
+    planName,
+    subscriptionStatus: status,
+    seatLimit,
+    activeSeats,
+    remainingSeats: Math.max(0, seatLimit - activeSeats),
+    isFull: activeSeats >= seatLimit,
+  };
+}
+
+/**
+ * GET /api/v1/employees/seat-usage
+ * Returns current plan seat utilization for the authenticated organization.
+ */
+export async function getSeatUsage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const orgId = req.user?.organizationId || 'org-reviewforge-default';
+    const seatState = await getOrganizationSeatState(orgId);
+    res.status(200).json({
+      success: true,
+      data: seatState,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
 // Validation schemas
 const createEmployeeSchema = z.object({
@@ -182,14 +224,37 @@ export async function createEmployee(req: Request, res: Response, next: NextFunc
     }
 
     const payload = parseResult.data;
+    const normalizedEmail = payload.email.toLowerCase();
 
-    // Check for email collision
+    // Enforce plan-based active employee seat limit strictly on the server
+    const seatState = await getOrganizationSeatState(orgId);
+    if (seatState.isFull) {
+      throw new AppError(
+        `Seat limit reached (${seatState.activeSeats}/${seatState.seatLimit} active employees on ${seatState.planName}). Upgrade your plan or purchase a +10 Seats add-on from Billing & Payments to add more members.`,
+        403,
+        'SEAT_LIMIT_REACHED'
+      );
+    }
+
+    // Check for email collision inside this organization
     const existingEmail = await Employee.findOne({
       organizationId: orgId,
-      email: payload.email.toLowerCase(),
+      email: normalizedEmail,
     });
     if (existingEmail) {
       throw new AppError(`An employee with email '${payload.email}' already exists`, 409, 'CONFLICT');
+    }
+
+    // Prevent cross-organization login email collision before creating an orphan Employee row
+    const existingGlobalUser = await User.findOne({ email: normalizedEmail })
+      .select('organizationId')
+      .lean();
+    if (existingGlobalUser && existingGlobalUser.organizationId !== orgId) {
+      throw new AppError(
+        `The email '${payload.email}' is already registered with another ReviewForge account. Please use a unique corporate email address.`,
+        409,
+        'EMAIL_ALREADY_IN_USE'
+      );
     }
 
     // Auto-generate employee ID and number if not explicitly specified or if collision occurs
@@ -389,6 +454,17 @@ export async function updateEmployee(req: Request, res: Response, next: NextFunc
     if (updates.bio !== undefined) employee.bio = updates.bio;
     if (updates.skills !== undefined) employee.skills = updates.skills;
     if (updates.isDeactivated !== undefined) {
+      // Enforce seat limit when reactivating a previously deactivated employee
+      if (employee.isDeactivated && updates.isDeactivated === false) {
+        const seatState = await getOrganizationSeatState(orgId);
+        if (seatState.isFull) {
+          throw new AppError(
+            `Seat limit reached (${seatState.activeSeats}/${seatState.seatLimit} active employees on ${seatState.planName}). Upgrade your plan or buy +10 Seats from Billing & Payments before reactivating this member.`,
+            403,
+            'SEAT_LIMIT_REACHED'
+          );
+        }
+      }
       employee.isDeactivated = updates.isDeactivated;
       employee.deactivatedAt = updates.isDeactivated ? new Date() : null;
     }

@@ -133,6 +133,7 @@ async function writePaymentNotification(params: {
   userId: string;
   title: string;
   message: string;
+  link?: string;
 }): Promise<void> {
   try {
     await Notification.create({
@@ -142,11 +143,43 @@ async function writePaymentNotification(params: {
       title: params.title,
       message: params.message,
       type: 'system',
-      link: '/billing',
+      link: params.link || '/billing',
       isRead: false,
     });
   } catch (err: any) {
     console.warn('Payment notification write warning:', err.message);
+  }
+}
+
+async function notifySuperAdminsOfPurchase(params: {
+  order: IPaymentOrder;
+  companyName: string;
+  buyerName: string;
+  buyerEmail: string;
+  isNewCompany: boolean;
+  seatsGranted: number;
+}): Promise<void> {
+  try {
+    const owners = await User.find({ isSuperAdmin: true }).select('_id organizationId email').lean();
+    if (!owners.length) return;
+
+    const amountInr = (Number(params.order.amountPaise || 0) / 100).toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const label = params.isNewCompany ? 'New Company Purchase' : 'Plan / Seat Purchase';
+
+    for (const owner of owners) {
+      await writePaymentNotification({
+        organizationId: owner.organizationId || 'org-reviewforge-default',
+        userId: String(owner._id),
+        title: `${label}: ${params.companyName} (₹${amountInr})`,
+        message: `${params.buyerName} (${params.buyerEmail}) purchased ${params.order.planName} (+${params.seatsGranted} seats). Order: ${params.order.id}${params.order.razorpayPaymentId ? ` • Payment: ${params.order.razorpayPaymentId}` : ''}.`,
+        link: '/super-admin',
+      });
+    }
+  } catch (err) {
+    console.warn('Super admin purchase alert warning:', (err as Error).message);
   }
 }
 
@@ -214,6 +247,14 @@ async function applySubscriptionForOrder(order: IPaymentOrder): Promise<void> {
 
   if (updatedOrg) {
     await PaymentOrder.updateOne({ id: order.id }, { $set: { subscriptionApplied: true } });
+    await notifySuperAdminsOfPurchase({
+      order,
+      companyName: updatedOrg.name,
+      buyerName: order.userName,
+      buyerEmail: order.orderDetails?.billingEmail || order.userEmail,
+      isNewCompany: false,
+      seatsGranted,
+    });
   }
 }
 
@@ -1845,6 +1886,15 @@ async function provisionTenantFromOrder(order: IPaymentOrder): Promise<{
       userId: String(user._id),
       title: `Welcome to ReviewForge, ${org.name}!`,
       message: `Your ${order.planName} subscription (${seatLimit} seats) is now active. Start by adding departments and employees.`,
+    });
+
+    await notifySuperAdminsOfPurchase({
+      order: updatedOrder || order,
+      companyName: org.name,
+      buyerName: user.name,
+      buyerEmail: user.email,
+      isNewCompany: true,
+      seatsGranted: seatLimit,
     });
 
     return { order: updatedOrder || order, organization: org, user };

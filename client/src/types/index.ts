@@ -18,6 +18,7 @@ export interface User {
   passwordHash: string;
   role: UserRole;
   employeeId?: string;
+  isSuperAdmin?: boolean;
   status: 'active' | 'invited' | 'deactivated';
   lastLoginAt?: string;
   createdAt: string;
@@ -32,6 +33,7 @@ export interface SessionUser {
   email: string;
   role: UserRole;
   employeeId?: string;
+  isSuperAdmin?: boolean;
 }
 
 export interface Invitation {

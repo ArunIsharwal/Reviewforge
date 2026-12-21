@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useStore } from '@/lib/storage/use-store';
+import { apiClient } from '@/lib/api-client';
 import { Employee, EmploymentStatus, ReviewStatus, UserRole } from '@/types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,38 @@ export default function EmployeesPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [deletingEmployee, setDeletingEmployee] = useState<Employee | null>(null);
+
+  // Live plan seat usage (enforced on server when adding/reactivating members)
+  const [seatUsage, setSeatUsage] = useState<{
+    planName: string;
+    seatLimit: number;
+    activeSeats: number;
+    remainingSeats: number;
+    isFull: boolean;
+  } | null>(null);
+
+  const refreshSeatUsage = async () => {
+    if (activeRole !== 'hr_admin') return;
+    try {
+      const res = await apiClient.getEmployeeSeatUsage<{
+        planName: string;
+        seatLimit: number;
+        activeSeats: number;
+        remainingSeats: number;
+        isFull: boolean;
+      }>();
+      if (res.success && res.data) {
+        setSeatUsage(res.data);
+      }
+    } catch {
+      // Fallback safely if offline/demo mode
+    }
+  };
+
+  useEffect(() => {
+    void refreshSeatUsage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRole, employees.length]);
 
   // Form states for Add / Edit
   const [formData, setFormData] = useState({
@@ -140,6 +173,7 @@ export default function EmployeesPage() {
 
     if (result) {
       setIsAddModalOpen(false);
+      void refreshSeatUsage();
     }
   };
 
@@ -221,18 +255,72 @@ export default function EmployeesPage() {
         </div>
 
         {activeRole === 'hr_admin' && (
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {seatUsage?.isFull && (
+              <Link href="/billing">
+                <Button variant="secondary" size="sm">
+                  Upgrade / Buy +10 Seats
+                </Button>
+              </Link>
+            )}
             <Button
               variant="primary"
               size="sm"
               leftIcon={<Plus className="w-4 h-4" />}
               onClick={handleOpenAdd}
+              disabled={Boolean(seatUsage?.isFull)}
             >
               Add Employee
             </Button>
           </div>
         )}
       </div>
+
+      {/* Plan Seat Limit Banner (HR Admin only) */}
+      {activeRole === 'hr_admin' && seatUsage && (
+        <div
+          className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+            seatUsage.isFull
+              ? 'bg-amber-50 border-amber-300 text-amber-950'
+              : 'bg-white border-[#E6E8E1] text-[#17251F]'
+          }`}
+        >
+          <div className="flex-1">
+            <div className="flex items-center gap-2 font-bold">
+              <span>
+                Plan Seat Usage: {seatUsage.activeSeats} / {seatUsage.seatLimit} active employees
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-[#F0F2EB] text-[#17251F] text-[10px] font-semibold">
+                {seatUsage.planName}
+              </span>
+            </div>
+            <p className="text-[11px] text-[#747D75] mt-0.5">
+              {seatUsage.isFull
+                ? 'Your organization has reached its plan seat limit. Deactivate an unused member or purchase additional seats in Billing & Payments.'
+                : `${seatUsage.remainingSeats} seat${seatUsage.remainingSeats === 1 ? '' : 's'} remaining on your current plan.`}
+            </p>
+            <div className="w-full max-w-sm h-1.5 rounded-full bg-[#EFEFEA] mt-2 overflow-hidden">
+              <div
+                className={`h-full rounded-full ${
+                  seatUsage.isFull
+                    ? 'bg-amber-600'
+                    : seatUsage.activeSeats / seatUsage.seatLimit >= 0.8
+                    ? 'bg-amber-500'
+                    : 'bg-[#17251F]'
+                }`}
+                style={{
+                  width: `${Math.min(100, Math.round((seatUsage.activeSeats / seatUsage.seatLimit) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+          <Link href="/billing" className="shrink-0">
+            <Button variant={seatUsage.isFull ? 'primary' : 'secondary'} size="sm">
+              {seatUsage.isFull ? 'Add More Seats →' : 'Manage Plan'}
+            </Button>
+          </Link>
+        </div>
+      )}
 
       {/* Filters Bar */}
       <div className="p-4 bg-[#FFFFFF] border border-[#E6E8E1] rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">

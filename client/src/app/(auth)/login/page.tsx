@@ -37,8 +37,9 @@ export default function LoginPage() {
       }
 
       setSuccess(`Signed in successfully as ${res.user.name} (${res.user.role}). Redirecting...`);
+      const redirectPath = res.user.isSuperAdmin ? '/super-admin' : '/dashboard';
       setTimeout(() => {
-        window.location.href = '/dashboard';
+        window.location.href = redirectPath;
       }, 350);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'An error occurred during authentication.');
@@ -97,7 +98,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                placeholder="e.g. admin@gmail.com"
+                placeholder="e.g. name@company.com"
                 className="w-full text-xs px-3 py-2 bg-[#FAFBF8] border border-[#E6E8E1] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#17251F]"
               />
             </div>
@@ -132,28 +133,20 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          {/* Quick Demo Fill Buttons for all 4 Roles */}
+          {/* Quick Demo Fill Buttons for Seeded Team Roles (Super Admin email is never displayed) */}
           <div className="mt-6 pt-4 border-t border-[#E6E8E1]">
             <div className="flex items-center gap-1 text-[10px] font-bold text-[#747D75] uppercase tracking-wider mb-2">
               <KeyRound className="w-3 h-3 text-[#17251F]" />
-              <span>Select Enterprise Role (Seeded Accounts)</span>
+              <span>Select Enterprise Role (Seeded Demo Accounts)</span>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setDemoCreds('admin@gmail.com', 'Admin@123')}
-                className="p-2 text-left rounded-lg border border-[#E6E8E1] bg-[#FAFBF8] hover:bg-[#EEF9D1] hover:border-[#D6EFA0] transition-colors cursor-pointer"
-              >
-                <div className="font-bold text-[#17251F]">HR Admin</div>
-                <div className="text-[10px] text-[#747D75]">admin@gmail.com</div>
-              </button>
+            <div className="grid grid-cols-3 gap-2 text-[11px]">
               <button
                 type="button"
                 onClick={() => setDemoCreds('elena.rostova@reviewforge.io', 'ReviewForgeDemo123!')}
                 className="p-2 text-left rounded-lg border border-[#E6E8E1] bg-[#FAFBF8] hover:bg-[#EEF9D1] hover:border-[#D6EFA0] transition-colors cursor-pointer"
               >
                 <div className="font-bold text-[#17251F]">Manager</div>
-                <div className="text-[10px] text-[#747D75]">elena.rostova@...</div>
+                <div className="text-[10px] text-[#747D75] truncate">elena.rostova@...</div>
               </button>
               <button
                 type="button"
@@ -161,15 +154,15 @@ export default function LoginPage() {
                 className="p-2 text-left rounded-lg border border-[#E6E8E1] bg-[#FAFBF8] hover:bg-[#EEF9D1] hover:border-[#D6EFA0] transition-colors cursor-pointer"
               >
                 <div className="font-bold text-[#17251F]">Employee</div>
-                <div className="text-[10px] text-[#747D75]">rahul.deshmukh@...</div>
+                <div className="text-[10px] text-[#747D75] truncate">rahul.deshmukh@...</div>
               </button>
               <button
                 type="button"
                 onClick={() => setDemoCreds('marcus.vance@reviewforge.io', 'ReviewForgeDemo123!')}
                 className="p-2 text-left rounded-lg border border-[#E6E8E1] bg-[#FAFBF8] hover:bg-[#EEF9D1] hover:border-[#D6EFA0] transition-colors cursor-pointer"
               >
-                <div className="font-bold text-[#17251F]">Peer Reviewer</div>
-                <div className="text-[10px] text-[#747D75]">marcus.vance@...</div>
+                <div className="font-bold text-[#17251F]">Peer</div>
+                <div className="text-[10px] text-[#747D75] truncate">marcus.vance@...</div>
               </button>
             </div>
           </div>

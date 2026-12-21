@@ -108,6 +108,36 @@ export function requireRoles(...allowedRoles: UserRole[]) {
 }
 
 /**
+ * Middleware: Restricts endpoint strictly to the Platform Owner (Super Admin).
+ * Checked directly against the authoritative MongoDB user record (never client input).
+ */
+export function requireSuperAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  const user = req.user;
+  if (!user) {
+    res.status(401).json({
+      success: false,
+      error: 'Authentication required prior to platform owner verification.',
+    });
+    return;
+  }
+
+  if (!user.isSuperAdmin) {
+    res.status(403).json({
+      success: false,
+      code: 'SUPER_ADMIN_REQUIRED',
+      error: 'Access denied: This resource is strictly restricted to the ReviewForge Platform Owner.',
+    });
+    return;
+  }
+
+  next();
+}
+
+/**
  * Middleware: Prevents role escalation.
  * Rejects requests if non-HR users attempt to set or modify user roles.
  */

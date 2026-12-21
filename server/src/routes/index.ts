@@ -16,6 +16,7 @@ import notificationRoutes from './notification.routes.js';
 import auditLogRoutes from './audit-log.routes.js';
 import securityRoutes from './security.routes.js';
 import paymentRoutes from './payment.routes.js';
+import superAdminRoutes from './super-admin.routes.js';
 
 const apiRouter = express.Router();
 
@@ -37,5 +38,6 @@ apiRouter.use('/notifications', notificationRoutes);
 apiRouter.use('/audit-logs', auditLogRoutes);
 apiRouter.use('/security', securityRoutes);
 apiRouter.use('/payments', paymentRoutes);
+apiRouter.use('/super-admin', superAdminRoutes);
 
 export default apiRouter;

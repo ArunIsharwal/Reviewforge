@@ -234,7 +234,7 @@ export function Topbar({ onToggleSidebar }: TopbarProps) {
                     {authUser?.name || (activeRole === 'hr_admin' ? 'HR Administrator' : activeRole === 'manager' ? 'Elena Rostova (Manager)' : 'ReviewForge User')}
                   </div>
                   <div className="text-[11px] text-[#747D75] truncate">
-                    {authUser?.email || (activeRole === 'hr_admin' ? 'admin@gmail.com' : 'elena.rostova@reviewforge.io')}
+                    {authUser?.email || 'Authenticated account'}
                   </div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#F0F2EB] text-[#17251F] uppercase">

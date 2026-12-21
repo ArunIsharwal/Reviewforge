@@ -12,6 +12,7 @@ export interface IUser extends Document {
   organizationId: string;
   employeeId?: string;
   departmentId?: string;
+  isSuperAdmin?: boolean;
   status: 'active' | 'invited' | 'deactivated';
   refreshToken?: string;
   passwordResetToken?: string;
@@ -74,6 +75,11 @@ const UserSchema = new Schema<IUser, IUserModel>(
       type: String,
       trim: true,
     },
+    isSuperAdmin: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     status: {
       type: String,
       enum: ['active', 'invited', 'deactivated'],
@@ -131,10 +137,19 @@ UserSchema.statics.hashPassword = async function (password: string): Promise<str
 UserSchema.statics.seedDefaultUsers = async function (): Promise<void> {
   const defaultUsers = [
     {
+      name: 'ReviewForge Platform Owner',
+      email: 'admin@gmail.com',
+      password: process.env.SEED_ADMIN_PASSWORD || 'admin@123',
+      role: 'hr_admin' as UserRole,
+      isSuperAdmin: true,
+      organizationId: 'org-reviewforge-default',
+    },
+    {
       name: 'ReviewForge HR Admin',
       email: 'admin@reviewforge.io',
       password: 'Admin@ReviewForge2026!',
       role: 'hr_admin' as UserRole,
+      isSuperAdmin: false,
       organizationId: 'org-reviewforge-default',
     },
     {
@@ -238,12 +253,17 @@ UserSchema.statics.seedDefaultUsers = async function (): Promise<void> {
         email: u.email.toLowerCase(),
         passwordHash,
         role: u.role,
+        isSuperAdmin: Boolean((u as any).isSuperAdmin),
         organizationId: u.organizationId,
         employeeId: u.employeeId,
         departmentId: u.departmentId,
         status: 'active',
       });
       console.log(`🌱 Seeded ${u.role} user: ${u.email}`);
+    } else if ((u as any).isSuperAdmin && !existing.isSuperAdmin) {
+      existing.isSuperAdmin = true;
+      existing.role = 'hr_admin';
+      await existing.save();
     }
   }
 };

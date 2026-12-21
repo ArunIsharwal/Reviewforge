@@ -54,7 +54,7 @@ const envSchema = z.object({
   // Seed Admin
   SEED_ADMIN_NAME: z.string().default('ReviewForge Admin'),
   SEED_ADMIN_EMAIL: z.string().default('admin@gmail.com'),
-  SEED_ADMIN_PASSWORD: z.string().default('Admin@123'),
+  SEED_ADMIN_PASSWORD: z.string().default('admin@123'),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

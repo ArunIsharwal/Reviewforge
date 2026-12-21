@@ -13,6 +13,7 @@ export interface UserSession {
   organizationId: string;
   employeeId?: string;
   departmentId?: string;
+  isSuperAdmin?: boolean;
   status: string;
 }
 
@@ -930,6 +931,19 @@ class ApiClient {
     }
   ): Promise<ApiResponse<T>> {
     return this.post<T>(`/payments/public/orders/${encodeURIComponent(id)}/failure`, data);
+  }
+
+  public async getEmployeeSeatUsage<T = any>(): Promise<ApiResponse<T>> {
+    return this.get<T>('/employees/seat-usage');
+  }
+
+  // Platform Owner (Super Admin) Console Endpoints
+  public async getSuperAdminOverview<T = any>(): Promise<ApiResponse<T>> {
+    return this.get<T>('/super-admin/overview');
+  }
+
+  public async markSuperAdminAlertsRead<T = any>(): Promise<ApiResponse<T>> {
+    return this.patch<T>('/super-admin/alerts/read-all', {});
   }
 }
 

@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
+  Crown,
   CreditCard,
   LogOut,
   X
@@ -54,7 +55,7 @@ export function Sidebar({
   onCloseMobile
 }: SidebarProps) {
   const pathname = usePathname();
-  const { activeRole, performanceReviews, feedback, dbConnected, logout } = useStore();
+  const { activeRole, authUser, performanceReviews, feedback, dbConnected, logout } = useStore();
 
   const pendingApprovalsCount = performanceReviews.filter(
     r => r.status === 'Pending Approval'
@@ -173,6 +174,16 @@ export function Sidebar({
           {
             title: 'ADMINISTRATION',
             items: [
+              ...(authUser?.isSuperAdmin
+                ? [
+                    {
+                      label: 'Platform Owner',
+                      href: '/super-admin',
+                      icon: <Crown className="w-4 h-4 shrink-0 text-[#17251F]" />,
+                      isHighlight: true
+                    }
+                  ]
+                : []),
               {
                 label: 'Billing & Payments',
                 href: '/billing',

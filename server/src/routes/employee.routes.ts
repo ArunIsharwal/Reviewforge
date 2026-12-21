@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   getEmployees,
+  getSeatUsage,
   getEmployeeById,
   createEmployee,
   updateEmployee,
@@ -13,8 +14,9 @@ const router = express.Router();
 // All employee routes require active authentication
 router.use(authenticate);
 
-// Directory list & profile views (available to all active roles)
+// Directory list, seat usage & profile views (available to all active roles)
 router.get('/', getEmployees);
+router.get('/seat-usage', getSeatUsage);
 router.get('/:id', getEmployeeById);
 
 // Creation (HR Admin only)
