@@ -394,6 +394,9 @@
   .mb-2 {
     margin-bottom: calc(var(--spacing) * 2);
   }
+  .mb-2\.5 {
+    margin-bottom: calc(var(--spacing) * 2.5);
+  }
   .mb-3 {
     margin-bottom: calc(var(--spacing) * 3);
   }
@@ -1921,6 +1924,9 @@
     }
     .hover\:bg-\[\#EEF9D1\]:hover {
       background-color: #EEF9D1;
+    }
+    .hover\:bg-\[\#EEF9D1\]\/60:hover {
+      background-color: color-mix(in oklab, #EEF9D1 60%, transparent);
     }
     .hover\:bg-\[\#EFEFEA\]:hover {
       background-color: #EFEFEA;
