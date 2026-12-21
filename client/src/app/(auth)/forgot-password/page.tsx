@@ -2,16 +2,22 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, ArrowRight, AlertCircle, CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { apiClient } from '@/lib/api-client';
 
 export default function ForgotPasswordPage() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
+  const [devOtp, setDevOtp] = useState<string | null>(null);
+  const [otpStage, setOtpStage] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,6 +25,7 @@ export default function ForgotPasswordPage() {
     setError(null);
     setSuccess(null);
     setIssuedToken(null);
+    setDevOtp(null);
 
     try {
       const res = await apiClient.forgotPassword(email);
@@ -27,14 +34,38 @@ export default function ForgotPasswordPage() {
         throw new Error(res.error || 'Failed to process password reset request.');
       }
 
-      setSuccess('A secure password reset token has been issued.');
+      setSuccess(
+        res.message ||
+          'A 6-digit verification code has been issued. Enter it below to continue.'
+      );
+      setOtpStage(true);
       if (res.resetToken) {
         setIssuedToken(res.resetToken as string);
+      }
+      if (res.devOtp) {
+        setDevOtp(res.devOtp as string);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVerifyingOtp(true);
+    setError(null);
+    try {
+      const res = await apiClient.verifyResetOtp<{ resetToken?: string }>(email, otp.trim());
+      if (!res.success || !res.resetToken) {
+        throw new Error(res.error || 'Invalid or expired OTP code.');
+      }
+      router.push(`/reset-password?token=${encodeURIComponent(String(res.resetToken))}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not verify OTP code.');
+    } finally {
+      setVerifyingOtp(false);
     }
   };
 
@@ -72,23 +103,56 @@ export default function ForgotPasswordPage() {
                 <CheckCircle2 className="w-4 h-4 text-[#2C5E1A] shrink-0 mt-0.5" />
                 <span className="font-semibold">{success}</span>
               </div>
-              {issuedToken && (
-                <div className="mt-2 p-2.5 bg-white border border-[#D6EFA0] rounded-lg">
+              {devOtp && (
+                <div className="mt-1 p-2.5 bg-white border border-[#D6EFA0] rounded-lg">
                   <span className="text-[10px] text-[#747D75] uppercase tracking-wider block font-bold mb-1">
-                    Your One-Time Reset Token:
+                    Dev Mode 6-Digit OTP Preview:
                   </span>
-                  <code className="text-xs font-mono text-[#17251F] break-all select-all block bg-[#F7F7F2] p-1.5 rounded">
-                    {issuedToken}
+                  <code className="text-base font-mono font-extrabold tracking-widest text-[#17251F] select-all">
+                    {devOtp}
                   </code>
+                </div>
+              )}
+              {issuedToken && (
+                <div className="mt-1 p-2.5 bg-white border border-[#D6EFA0] rounded-lg">
                   <Link
                     href={`/reset-password?token=${encodeURIComponent(issuedToken)}`}
-                    className="inline-flex items-center gap-1 mt-2 text-xs font-bold text-[#5876D8] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#5876D8] hover:underline"
                   >
-                    Proceed to Reset Password Now <ArrowRight className="w-3.5 h-3.5" />
+                    Or continue directly with Reset Token <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               )}
             </div>
+          )}
+
+          {otpStage && (
+            <form onSubmit={handleVerifyOtp} className="mb-5 pb-5 border-b border-[#E6E8E1] space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-[#17251F] mb-1">
+                  Enter 6-Digit Verification OTP
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="123456"
+                  className="w-full text-center text-base font-mono font-bold tracking-[0.4em] px-3 py-2 bg-[#FAFBF8] border border-[#E6E8E1] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#17251F]"
+                />
+              </div>
+              <Button
+                type="submit"
+                disabled={verifyingOtp || otp.length !== 6}
+                className="w-full bg-[#17251F] text-white hover:bg-[#233830]"
+              >
+                <ShieldCheck className="w-4 h-4 mr-1 text-[#C8ED78]" />
+                {verifyingOtp ? 'Verifying OTP...' : 'Verify OTP & Reset Password'}
+              </Button>
+            </form>
           )}
 
           <form className="space-y-4" onSubmit={handleSubmit}>

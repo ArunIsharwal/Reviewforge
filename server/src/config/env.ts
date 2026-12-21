@@ -51,6 +51,10 @@ const envSchema = z.object({
   RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(''),
   RAZORPAY_CURRENCY: z.string().default('INR'),
 
+  // Optional Email / OTP Delivery (Resend HTTP API)
+  RESEND_API_KEY: z.string().optional().default(''),
+  EMAIL_FROM: z.string().optional().default('ReviewForge <noreply@reviewforge.app>'),
+
   // Seed Admin
   SEED_ADMIN_NAME: z.string().default('ReviewForge Admin'),
   SEED_ADMIN_EMAIL: z.string().default('admin@gmail.com'),

@@ -19,6 +19,9 @@ import {
   Clock,
   XCircle,
   RotateCcw,
+  Server,
+  Database,
+  ShieldCheck,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -141,14 +144,30 @@ function csvCell(value: unknown): string {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
+interface SystemStatusData {
+  timestamp: string;
+  environment: string;
+  nodeVersion: string;
+  platform: string;
+  uptimeSeconds: number;
+  memory: { rssMb: number; heapUsedMb: number; heapTotalMb: number };
+  database: { connected: boolean; status: string; dbName?: string; collectionsCount?: number; latencyMs: number };
+  ai: { enabled: boolean; configured: boolean; model: string };
+  payments: { provider: string; configured: boolean; webhookConfigured: boolean; mode: string; currency: string; message: string };
+  email: { configured: boolean; provider: string; fromAddress: string; message: string };
+  sslNote: string;
+}
+
 export default function SuperAdminPage() {
   const { authUser, showToast } = useStore();
   const [data, setData] = useState<SuperAdminOverviewData | null>(null);
+  const [systemStatus, setSystemStatus] = useState<SystemStatusData | null>(null);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'purchases' | 'organizations' | 'alerts'>('purchases');
+  const [activeTab, setActiveTab] = useState<'purchases' | 'organizations' | 'alerts' | 'system'>('purchases');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -157,11 +176,17 @@ export default function SuperAdminPage() {
     setError(null);
     setForbidden(false);
     try {
-      const res = await apiClient.getSuperAdminOverview<SuperAdminOverviewData>();
+      const [res, sysRes] = await Promise.all([
+        apiClient.getSuperAdminOverview<SuperAdminOverviewData>(),
+        apiClient.getSuperAdminSystemStatus<SystemStatusData>().catch(() => null),
+      ]);
       if (!res.success || !res.data) {
         throw new Error(res.error || 'Could not load Platform Owner overview.');
       }
       setData(res.data);
+      if (sysRes && sysRes.success && sysRes.data) {
+        setSystemStatus(sysRes.data);
+      }
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setForbidden(true);
@@ -185,6 +210,38 @@ export default function SuperAdminPage() {
       void fetchOverview();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not update alerts', 'error');
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    setDownloadingBackup(true);
+    try {
+      const token = apiClient.getAccessToken();
+      const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+      const resp = await fetch(`${base}/super-admin/backup`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!resp.ok) {
+        throw new Error(`Backup export failed (HTTP ${resp.status})`);
+      }
+      const checksum = resp.headers.get('X-Backup-SHA256');
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `reviewforge-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(
+        checksum
+          ? `Backup downloaded (SHA-256: ${checksum.slice(0, 12)}...)`
+          : 'Sanitized database backup downloaded',
+        'success'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not download database backup', 'error');
+    } finally {
+      setDownloadingBackup(false);
     }
   };
 
@@ -466,9 +523,21 @@ export default function SuperAdminPage() {
               </span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('system')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+              activeTab === 'system'
+                ? 'bg-[#17251F] text-white'
+                : 'text-[#747D75] hover:bg-[#F7F7F2] hover:text-[#17251F]'
+            }`}
+          >
+            <Server className="w-3.5 h-3.5" />
+            System &amp; Backup
+          </button>
         </div>
 
-        {activeTab !== 'alerts' && (
+        {activeTab !== 'alerts' && activeTab !== 'system' && (
           <div className="flex items-center gap-2 flex-wrap">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-[#747D75] absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -755,6 +824,111 @@ export default function SuperAdminPage() {
             ))}
           </CardContent>
         </Card>
+      )}
+      {/* System Monitoring & Database Backup Tab */}
+      {activeTab === 'system' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Card className="border-[#E6E8E1] bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-bold text-[#17251F] inline-flex items-center gap-2">
+                <Server className="w-4 h-4" /> Server Monitoring &amp; Integrations
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {!systemStatus ? (
+                <p className="text-[#747D75]">Loading live server telemetry...</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E6E8E1]">
+                      <div className="text-[10px] uppercase text-[#747D75] font-bold">Environment / Node</div>
+                      <div className="font-bold text-[#17251F] mt-0.5 capitalize">
+                        {systemStatus.environment} • {systemStatus.nodeVersion}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E6E8E1]">
+                      <div className="text-[10px] uppercase text-[#747D75] font-bold">Uptime / Memory</div>
+                      <div className="font-bold text-[#17251F] mt-0.5">
+                        {Math.floor(systemStatus.uptimeSeconds / 60)}m • {systemStatus.memory.rssMb} MB RSS
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E6E8E1]">
+                      <div className="text-[10px] uppercase text-[#747D75] font-bold">MongoDB Atlas</div>
+                      <div className="font-bold text-[#17251F] mt-0.5">
+                        {systemStatus.database.connected ? 'Connected' : 'Error'} • {systemStatus.database.latencyMs}ms
+                      </div>
+                      <div className="text-[10px] text-[#747D75]">
+                        {systemStatus.database.collectionsCount ?? 0} collections
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E6E8E1]">
+                      <div className="text-[10px] uppercase text-[#747D75] font-bold">Razorpay Gateway</div>
+                      <div className="font-bold text-[#17251F] mt-0.5 uppercase">
+                        {systemStatus.payments.configured ? `${systemStatus.payments.mode} mode` : 'Not configured'}
+                      </div>
+                      <div className="text-[10px] text-[#747D75]">
+                        Webhook: {systemStatus.payments.webhookConfigured ? 'Secret Ready' : 'Missing'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#FAFBF8] border border-[#E6E8E1] space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#17251F]">Google Gemini AI</span>
+                      <Badge variant={systemStatus.ai.configured ? 'lime' : 'amber'}>
+                        {systemStatus.ai.configured ? systemStatus.ai.model : 'Awaiting Key'}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="font-bold text-[#17251F]">Email / OTP Provider</span>
+                      <Badge variant={systemStatus.email.configured ? 'lime' : 'amber'}>
+                        {systemStatus.email.configured ? systemStatus.email.provider : 'Setup RESEND_API_KEY'}
+                      </Badge>
+                    </div>
+                    <p className="text-[10px] text-[#747D75] pt-1">{systemStatus.email.message}</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#EEF9D1]/50 border border-[#D6EFA0] flex items-start gap-2 text-[11px] text-[#2C5E1A]">
+                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{systemStatus.sslNote}</span>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-[#E6E8E1] bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-bold text-[#17251F] inline-flex items-center gap-2">
+                <Database className="w-4 h-4" /> Database Backup &amp; Recovery
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-xs">
+              <p className="text-[#747D75] leading-relaxed">
+                Download an instant sanitized JSON snapshot of all MongoDB collections (password hashes, refresh tokens, and reset tokens are excluded). Each export includes a SHA-256 checksum header for integrity verification.
+              </p>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<Download className="w-3.5 h-3.5" />}
+                onClick={() => void handleDownloadBackup()}
+                disabled={downloadingBackup}
+              >
+                {downloadingBackup ? 'Exporting Snapshot...' : 'Download Database Backup (JSON)'}
+              </Button>
+              <div className="p-3.5 rounded-xl bg-[#FAFBF8] border border-[#E6E8E1] space-y-1.5 text-[11px]">
+                <div className="font-bold text-[#17251F]">CLI Full Backup &amp; Recovery Scripts</div>
+                <code className="block bg-white border border-[#E6E8E1] rounded px-2 py-1 font-mono text-[10px]">
+                  npm run db:backup --prefix server
+                </code>
+                <code className="block bg-white border border-[#E6E8E1] rounded px-2 py-1 font-mono text-[10px]">
+                  npm run db:restore --prefix server -- &lt;backup.json&gt; --dry-run
+                </code>
+                <p className="text-[10px] text-[#747D75]">
+                  Full CLI backups save to gitignored <code>server/backups/</code> with a <code>.sha256</code> verification file.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

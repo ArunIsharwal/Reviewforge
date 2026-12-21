@@ -1,6 +1,9 @@
+import crypto from 'node:crypto';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { User } from '../models/User.js';
+import { config } from '../config/env.js';
+import { isEmailConfigured, sendPasswordResetOtpEmail } from '../services/email.service.js';
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -21,6 +24,11 @@ export const RefreshTokenSchema = z.object({
 
 export const ForgotPasswordSchema = z.object({
   email: z.string().email('Please provide a valid email address'),
+});
+
+export const VerifyResetOtpSchema = z.object({
+  email: z.string().email('Please provide a valid email address'),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit numeric code'),
 });
 
 export const ResetPasswordSchema = z.object({
@@ -212,19 +220,110 @@ export async function forgotPassword(req: Request, res: Response): Promise<void>
     return;
   }
 
-  // Generate reset token and set 1-hour expiration
+  // Generate cryptographically random reset token + 6-digit OTP (15-min expiry)
   const rawToken = generateRandomToken();
-  const hashed = hashToken(rawToken);
+  const rawOtp = crypto.randomInt(100000, 1000000).toString();
+  const hashedToken = hashToken(rawToken);
+  const hashedOtp = hashToken(`${user.email}:${rawOtp}`);
+  const expiresMinutes = 15;
 
-  user.passwordResetToken = hashed;
-  user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+  user.passwordResetToken = hashedToken;
+  user.passwordResetOtpHash = hashedOtp;
+  user.passwordResetOtpAttempts = 0;
+  user.passwordResetExpires = new Date(Date.now() + expiresMinutes * 60 * 1000);
+  await user.save();
+
+  const delivery = isEmailConfigured()
+    ? await sendPasswordResetOtpEmail({
+        to: user.email,
+        name: user.name,
+        otp: rawOtp,
+        resetToken: rawToken,
+        expiresMinutes,
+      })
+    : { delivered: false, provider: 'none' as const };
+
+  const allowDevPreview = config.NODE_ENV !== 'production' && !user.isSuperAdmin;
+
+  res.status(200).json({
+    success: true,
+    emailDelivered: delivery.delivered,
+    message: delivery.delivered
+      ? 'A 6-digit verification code has been sent to your registered email address.'
+      : allowDevPreview
+      ? 'Password reset token and 6-digit OTP generated (development preview).'
+      : 'If this email address exists in ReviewForge, a reset verification code has been issued. Note: Configure RESEND_API_KEY on the server for inbox email delivery.',
+    expiresAt: user.passwordResetExpires.toISOString(),
+    ...(allowDevPreview ? { resetToken: rawToken, devOtp: rawOtp } : {}),
+  });
+}
+
+/**
+ * POST /api/v1/auth/verify-reset-otp
+ * Verifies a 6-digit password reset OTP with timing-safe comparison & 5-attempt lockout.
+ */
+export async function verifyResetOtp(req: Request, res: Response): Promise<void> {
+  const validation = VerifyResetOtpSchema.safeParse(req.body);
+  if (!validation.success) {
+    res.status(400).json({
+      success: false,
+      error: validation.error.issues[0]?.message || 'Invalid OTP input.',
+    });
+    return;
+  }
+
+  const email = validation.data.email.toLowerCase().trim();
+  const otp = validation.data.otp.trim();
+  const user = await User.findOne({ email });
+
+  if (!user || !user.passwordResetOtpHash || !user.passwordResetExpires || user.passwordResetExpires <= new Date()) {
+    res.status(400).json({
+      success: false,
+      error: 'Invalid or expired verification code.',
+    });
+    return;
+  }
+
+  const attempts = Number(user.passwordResetOtpAttempts || 0);
+  if (attempts >= 5) {
+    user.passwordResetOtpHash = undefined;
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    user.passwordResetOtpAttempts = 0;
+    await user.save();
+    res.status(429).json({
+      success: false,
+      error: 'Too many invalid OTP attempts. Please request a new reset code.',
+    });
+    return;
+  }
+
+  const candidateBuf = Buffer.from(hashToken(`${email}:${otp}`), 'utf8');
+  const storedBuf = Buffer.from(user.passwordResetOtpHash, 'utf8');
+  const isMatch = candidateBuf.length === storedBuf.length && crypto.timingSafeEqual(candidateBuf, storedBuf);
+
+  if (!isMatch) {
+    user.passwordResetOtpAttempts = attempts + 1;
+    await user.save();
+    res.status(400).json({
+      success: false,
+      error: `Invalid verification code. ${Math.max(0, 5 - (attempts + 1))} attempt(s) remaining.`,
+    });
+    return;
+  }
+
+  // Issue a fresh short-lived token strictly after successful OTP proof
+  const verifiedToken = generateRandomToken();
+  user.passwordResetToken = hashToken(verifiedToken);
+  user.passwordResetOtpHash = undefined;
+  user.passwordResetOtpAttempts = 0;
+  user.passwordResetExpires = new Date(Date.now() + 10 * 60 * 1000);
   await user.save();
 
   res.status(200).json({
     success: true,
-    message: 'Password reset token generated successfully.',
-    resetToken: rawToken, // Provided for automated testing / delivery
-    expiresAt: user.passwordResetExpires.toISOString(),
+    message: 'OTP verified successfully. You may now set a new password.',
+    resetToken: verifiedToken,
   });
 }
 
@@ -258,10 +357,12 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
     return;
   }
 
-  // Hash new password and clear reset token & all sessions
+  // Hash new password and clear reset tokens, OTP, & all sessions
   user.passwordHash = await User.hashPassword(newPassword);
   user.passwordResetToken = undefined;
   user.passwordResetExpires = undefined;
+  user.passwordResetOtpHash = undefined;
+  user.passwordResetOtpAttempts = 0;
   user.refreshToken = undefined; // Force re-login on all devices
   await user.save();
 

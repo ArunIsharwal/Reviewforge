@@ -10,6 +10,8 @@
     "start": "node dist/server.js",
     "dev": "node --watch --no-warnings dist/server.js",
     "db:clear": "node scripts/clear-reviews.mjs",
+    "db:backup": "node scripts/backup-db.mjs",
+    "db:restore": "node scripts/restore-db.mjs",
     "test": "node --no-warnings tests/run-tests.mjs && node --no-warnings tests/auth.test.mjs && node --no-warnings tests/employee.test.mjs && node --no-warnings tests/department.test.mjs && node --no-warnings tests/review-cycle.test.mjs && node --no-warnings tests/feedback.test.mjs && node --no-warnings tests/okr.test.mjs && node --no-warnings tests/manager-note.test.mjs && node --no-warnings tests/ai-synthesizer.test.mjs && node --no-warnings tests/review-workflow.test.mjs && node --no-warnings tests/analytics.test.mjs && node --no-warnings tests/notification-audit.test.mjs && node --no-warnings tests/security-optimization.test.mjs && node --no-warnings tests/e2e-system-integration.test.mjs",
     "test:ai-config": "node --no-warnings tests/gemini-config.test.mjs",
     "test:ai-evidence-refs": "node --no-warnings tests/evidence-references.test.mjs",

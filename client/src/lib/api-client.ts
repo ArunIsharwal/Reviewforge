@@ -937,7 +937,14 @@ class ApiClient {
     return this.get<T>('/employees/seat-usage');
   }
 
-  // Platform Owner (Super Admin) Console Endpoints
+  public async verifyResetOtp<T = any>(email: string, otp: string): Promise<ApiResponse<T>> {
+    return this.post<T>('/auth/verify-reset-otp', { email, otp });
+  }
+
+  public async getSuperAdminSystemStatus<T = any>(): Promise<ApiResponse<T>> {
+    return this.get<T>('/super-admin/system-status');
+  }
+
   public async getSuperAdminOverview<T = any>(): Promise<ApiResponse<T>> {
     return this.get<T>('/super-admin/overview');
   }

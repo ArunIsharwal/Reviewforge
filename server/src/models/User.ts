@@ -17,6 +17,8 @@ export interface IUser extends Document {
   refreshToken?: string;
   passwordResetToken?: string;
   passwordResetExpires?: Date;
+  passwordResetOtpHash?: string;
+  passwordResetOtpAttempts?: number;
   lastLoginAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -98,6 +100,14 @@ const UserSchema = new Schema<IUser, IUserModel>(
       type: Date,
       default: null,
     },
+    passwordResetOtpHash: {
+      type: String,
+      default: null,
+    },
+    passwordResetOtpAttempts: {
+      type: Number,
+      default: 0,
+    },
     lastLoginAt: {
       type: Date,
       default: null,
@@ -111,6 +121,8 @@ const UserSchema = new Schema<IUser, IUserModel>(
         delete (ret as any).refreshToken;
         delete (ret as any).passwordResetToken;
         delete (ret as any).passwordResetExpires;
+        delete (ret as any).passwordResetOtpHash;
+        delete (ret as any).passwordResetOtpAttempts;
         delete (ret as any).__v;
         return ret;
       },

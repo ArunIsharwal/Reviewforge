@@ -4,6 +4,7 @@ import {
   logout,
   refreshToken,
   forgotPassword,
+  verifyResetOtp,
   resetPassword,
   getCurrentUser,
 } from '../controllers/auth.controller.js';
@@ -15,6 +16,7 @@ const router = express.Router();
 router.post('/login', login);
 router.post('/refresh', refreshToken);
 router.post('/forgot-password', forgotPassword);
+router.post('/verify-reset-otp', verifyResetOtp);
 router.post('/reset-password', resetPassword);
 
 // Protected User Session
